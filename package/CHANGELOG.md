@@ -8,6 +8,8 @@
   in place: 16 → 24 → 32 → 40 → 48 → 56 → 64 slots, with materials from the biomes (bronze, iron, silver, black metal,
   black marble and eitr, flametal) and a forge or black forge near the vault. Items stay where they are. Removing a
   vault gives back the build cost and everything paid for upgrades. Tier table `VaultTiers` (synced from the server).
+  Each tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
+  Vaults snap side by side and on top of each other.
 
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.

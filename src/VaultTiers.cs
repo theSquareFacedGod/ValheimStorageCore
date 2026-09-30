@@ -252,7 +252,8 @@ namespace StorageCore
                     fx?.Create(vault.transform.position + Vector3.up * 0.5f, Quaternion.identity);
                 }
                 catch { }
-                Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {next.Rows * VaultPiece.Width} slots, paid {next.Cost}");
+                Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {next.Rows * VaultPiece.Width} slots, " +
+                           (free ? "free (no-cost mode, nothing to refund)" : $"paid {next.Cost}"));
                 done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({next.Rows * VaultPiece.Width} slots)");
             });
         }

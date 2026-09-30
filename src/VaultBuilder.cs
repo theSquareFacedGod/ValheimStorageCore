@@ -5,8 +5,10 @@ namespace StorageCore
 {
     /// <summary>
     /// The Rune Vault model: a 1 m stone block with cut (chamfered) corners like the obelisk, a darker plinth and top
-    /// slab, two iron bands with rivets and a glowing rune strip on every side. Built from the obelisk's parts and
-    /// materials; snap points on all corners let vaults stack and stand side by side on the 1 m building grid.
+    /// slab, a glowing rune strip and two carved runes on every side. The metal work shows what the vault is built
+    /// from: bands, rivets and corner brackets change with the tier (timber, bronze, iron, silver, black metal, black
+    /// marble with eitr glow, flametal). All tier looks are built once; the Vault component shows the right one.
+    /// Snap points on all corners let vaults stack and stand side by side on the 1 m building grid.
     /// </summary>
     internal static partial class ObeliskBuilder
     {
@@ -15,10 +17,22 @@ namespace StorageCore
         private const float SlabH = 0.07f;          // plinth and top slab
         private const float BodyHalf = 0.46f;       // the body sits a little inside the slabs
         private const float Chamfer = 0.1f;          // cut corners of the slabs (body/bands scaled to match)
+        public const int VaultTierLooks = 7;
+
+        private struct TierLook
+        {
+            public Material Band, Rivet, Accent; // Accent: glowing corner lines (tiers 6 and 7), else null
+            public bool Brackets;
+        }
 
         public static void BuildVault(GameObject root, List<GameObject> prefabs, Color glow)
         {
             int layer = root.layer;
+            // The placement ray and building support only see the "piece" layer; the chest's root layer is not in it,
+            // which made it impossible to place a vault on top of another one.
+            int pieceLayer = LayerMask.NameToLayer("piece");
+            int colLayer = pieceLayer >= 0 ? pieceLayer : layer;
+
             Material stone, carved;
             var baked = StoneBake.Get(prefabs);
             var standard = FindShader(prefabs, "Standard");
@@ -33,10 +47,10 @@ namespace StorageCore
                 stone = Lit(Textures.Stone(), Color.white * Mathf.Clamp01(bright + 0.1f), 1.25f);
                 carved = Lit(Textures.Stone(), Color.white * Mathf.Clamp01(bright * 0.72f), 1.25f);
             }
-            var ironMat = Lit(Textures.Iron(), Color.white, 1f);
-            var rivetMat = Lit(Textures.Iron(), new Color(1.25f, 1.25f, 1.3f), 2f);
+            var darkIron = Lit(Textures.Iron(), new Color(0.55f, 0.55f, 0.6f), 1f);
             _emissiveShader = standard;
             var glowMat = Emissive(glow, 0f, 2.2f);
+            var runeGlowMat = Emissive(glow, 0f, 1.5f);
 
             var model = new GameObject("VaultModel");
             model.transform.SetParent(root.transform, false);
@@ -48,55 +62,70 @@ namespace StorageCore
             MeshPart(model, "Body", stone, OctPrism(BodyHalf, bodyChamfer, bodyH), new Vector3(0, SlabH, 0));
             MeshPart(model, "Top", carved, OctPrism(VaultHalf, Chamfer, SlabH), new Vector3(0, VaultSize - SlabH, 0));
 
-            // two iron bands around the body
             const float bandHalf = 0.472f, bandH = 0.045f;
             float bandChamfer = Chamfer * bandHalf / VaultHalf;
             float[] bandY = { SlabH + 0.09f, VaultSize - SlabH - 0.09f - bandH };
-            foreach (float y in bandY)
-                MeshPart(model, "Band", ironMat, OctPrism(bandHalf, bandChamfer, bandH), new Vector3(0, y, 0));
-
             float stripBottom = bandY[0] + bandH, stripTop = bandY[1];
             float stripMid = (stripBottom + stripTop) / 2, stripLen = stripTop - stripBottom;
+
             for (int i = 0; i < 4; i++)
             {
                 var q = Quaternion.Euler(0, i * 90f, 0);
-                // rivets on the bands
-                foreach (float y in bandY)
-                    foreach (float x in new[] { -0.26f, 0.26f })
-                        Box(model, "Rivet", rivetMat, q * new Vector3(x, y + bandH / 2, bandHalf + 0.005f), new Vector3(0.03f, 0.03f, 0.014f), q);
-                // glowing rune strip between the bands, framed by two iron bars
+                // glowing rune strip between the bands in a dark iron frame
                 Box(model, "Strip", glowMat, q * new Vector3(0, stripMid, BodyHalf + 0.004f), new Vector3(0.05f, stripLen, 0.012f), q);
                 foreach (float x in new[] { -0.042f, 0.042f })
-                    Box(model, "StripBar", ironMat, q * new Vector3(x, stripMid, BodyHalf + 0.008f), new Vector3(0.024f, stripLen + 0.02f, 0.02f), q);
-                // one rune left of the strip (tier 1; each higher tier lights one more, see TierRunes below)
-                RuneGlyph(model, glowMat, q, new Vector3(-0.2f, stripMid, BodyHalf + 0.003f));
-            }
-
-            // Runes of tiers 2-7: one more on every side per tier, switched on by the Vault component.
-            var tierRunes = new GameObject("TierRunes");
-            tierRunes.layer = layer;
-            tierRunes.transform.SetParent(model.transform, false);
-            Vector2[] slots = { new Vector2(0.2f, 0f), new Vector2(-0.2f, 0.19f), new Vector2(0.2f, 0.19f),
-                                new Vector2(-0.2f, -0.19f), new Vector2(0.2f, -0.19f), new Vector2(-0.31f, 0f) };
-            var tierGroups = new List<GameObject>();
-            for (int t = 0; t < slots.Length; t++)
-            {
-                var g = new GameObject("Tier" + (t + 2));
-                g.layer = layer;
-                g.transform.SetParent(tierRunes.transform, false);
-                for (int i = 0; i < 4; i++)
-                {
-                    var q = Quaternion.Euler(0, i * 90f, 0);
-                    RuneGlyph(g, glowMat, q, new Vector3(slots[t].x, stripMid + slots[t].y, BodyHalf + 0.003f));
-                }
-                tierGroups.Add(g);
+                    Box(model, "StripBar", darkIron, q * new Vector3(x, stripMid, BodyHalf + 0.008f), new Vector3(0.024f, stripLen + 0.02f, 0.02f), q);
+                // two runes carved into the stone (same chiselled style as the obelisk), faint glow in the grooves
+                var face = new GameObject("Face" + i);
+                face.layer = layer;
+                face.transform.SetParent(model.transform, false);
+                face.transform.localRotation = q;
+                face.transform.localPosition = q * new Vector3(0, 0, BodyHalf);
+                var groove = new MeshBuilder();
+                var thread = new MeshBuilder();
+                Rune(groove, thread, i * 2, new Vector2(-0.21f, stripMid), 0.075f);
+                Rune(groove, thread, i * 2 + 1, new Vector2(0.21f, stripMid), 0.075f);
+                MeshPart(face, "Runes", carved, groove.Build("StorageVault_Runes", true), Vector3.zero);
+                MeshPart(face, "RuneGlow", runeGlowMat, thread.Build("StorageVault_RuneGlow", true), Vector3.zero);
             }
             // flat rune inlay on top (flat, so vaults still stack)
             Box(model, "TopRune", glowMat, new Vector3(0, VaultSize + 0.002f, 0), new Vector3(0.13f, 0.004f, 0.13f), Quaternion.Euler(0, 45, 0));
 
-            // collision: the whole block
+            // --- the metal work of every tier; only the vault's own tier is shown
+            var looks = TierLooks(prefabs);
+            var tierParts = new GameObject("TierParts");
+            tierParts.layer = layer;
+            tierParts.transform.SetParent(model.transform, false);
+            var groups = new List<GameObject>();
+            for (int t = 0; t < looks.Length; t++)
+            {
+                var look = looks[t];
+                var g = new GameObject("Tier" + (t + 1));
+                g.layer = layer;
+                g.transform.SetParent(tierParts.transform, false);
+                foreach (float y in bandY)
+                    MeshPart(g, "Band", look.Band, OctPrism(bandHalf, bandChamfer, bandH), new Vector3(0, y, 0));
+                for (int i = 0; i < 4; i++)
+                {
+                    var q = Quaternion.Euler(0, i * 90f, 0);
+                    foreach (float y in bandY)
+                        foreach (float x in new[] { -0.26f, 0.26f })
+                            Box(g, "Rivet", look.Rivet, q * new Vector3(x, y + bandH / 2, bandHalf + 0.005f), new Vector3(0.03f, 0.03f, 0.014f), q);
+                    if (!look.Brackets) continue;
+                    // corner bracket on the cut corner, from band to band
+                    var diag = Quaternion.Euler(0, i * 90f + 45f, 0);
+                    float d = (BodyHalf - bodyChamfer / 2f) * 1.41421f + 0.008f;
+                    float h0 = bandY[0], h1 = bandY[1] + bandH;
+                    Box(g, "Bracket", look.Band, diag * new Vector3(0, (h0 + h1) / 2, d), new Vector3(0.075f, h1 - h0, 0.014f), diag);
+                    if (look.Accent != null)
+                        Box(g, "BracketGlow", look.Accent, diag * new Vector3(0, (h0 + h1) / 2, d + 0.008f), new Vector3(0.014f, h1 - h0 - 0.04f, 0.006f), diag);
+                }
+                groups.Add(g);
+            }
+
+            // collision: the whole block, on the piece layer
             var col = new GameObject("Collision");
-            col.layer = layer;
+            col.layer = colLayer;
             col.transform.SetParent(root.transform, false);
             AddBox(col, new Vector3(0, VaultSize / 2, 0), new Vector3(VaultSize, VaultSize, VaultSize));
 
@@ -112,21 +141,37 @@ namespace StorageCore
                         sp.transform.localPosition = new Vector3(x, y, z);
                     }
 
-            CombineStatic(model, tierRunes);
-            foreach (var g in tierGroups)
+            CombineStatic(model, tierParts);
+            for (int t = 0; t < groups.Count; t++)
             {
-                CombineStatic(g, null);
-                g.SetActive(false); // a new vault is tier 1
+                CombineStatic(groups[t], null);
+                groups[t].SetActive(t == 0); // a new vault is tier 1
             }
         }
 
-        /// <summary>A small glowing rune (a stave with two slanted twigs) on a vault face.</summary>
-        private static void RuneGlyph(GameObject parent, Material glowMat, Quaternion q, Vector3 localPos)
+        /// <summary>What the metal work of each tier is made of (bands, rivets, corner brackets, glow).</summary>
+        private static TierLook[] TierLooks(List<GameObject> prefabs)
         {
-            var p = q * localPos;
-            Box(parent, "Rune", glowMat, p, new Vector3(0.018f, 0.12f, 0.006f), q);
-            Box(parent, "RuneA", glowMat, p + q * new Vector3(-0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, 40));
-            Box(parent, "RuneB", glowMat, p + q * new Vector3(0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, -40));
+            var woodSrc = FindMaterial(prefabs, "wood_pole", "wood_pole2", "wood_beam", "woodwall");
+            var wood = Lit(MainTexture(woodSrc) ?? Textures.Iron(), new Color(0.62f, 0.44f, 0.27f), 1f);
+            Material Metal(float r, float g, float b) => Lit(Textures.Iron(), new Color(r, g, b), 1f);
+            var iron = Metal(1f, 1f, 1f);
+            var ironRivet = Metal(1.25f, 1.25f, 1.3f);
+            var bronze = Metal(1.2f, 0.78f, 0.42f);
+            var silver = Metal(1.55f, 1.6f, 1.7f);
+            var black = Metal(0.34f, 0.34f, 0.38f);
+            var marble = Metal(0.28f, 0.24f, 0.34f);
+            var flametal = Metal(1.35f, 0.62f, 0.34f);
+            return new[]
+            {
+                new TierLook { Band = wood, Rivet = iron, Brackets = false },                                          // 1 timber
+                new TierLook { Band = bronze, Rivet = Metal(1.4f, 0.95f, 0.5f), Brackets = true },                      // 2 bronze
+                new TierLook { Band = iron, Rivet = ironRivet, Brackets = true },                                       // 3 iron
+                new TierLook { Band = silver, Rivet = Metal(1.8f, 1.85f, 1.95f), Brackets = true },                     // 4 silver
+                new TierLook { Band = black, Rivet = Metal(0.55f, 0.55f, 0.6f), Brackets = true },                     // 5 black metal
+                new TierLook { Band = marble, Rivet = black, Brackets = true, Accent = Emissive(new Color(0.62f, 0.36f, 1f), 0f, 2.2f) }, // 6 eitr
+                new TierLook { Band = flametal, Rivet = Metal(1.5f, 0.8f, 0.45f), Brackets = true, Accent = Emissive(new Color(1f, 0.45f, 0.12f), 0f, 2.4f) }, // 7 flametal
+            };
         }
 
         /// <summary>

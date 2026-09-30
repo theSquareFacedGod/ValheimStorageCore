@@ -10,17 +10,20 @@ namespace StorageCore
         public const string TierKey = "StorageCore_VaultTier"; // missing = tier 1
 
         public Container Container { get; private set; }
-        private Transform _tierRunes;
+        private Transform _tierParts;
         private int _shownTier = -1;
         private float _next;
 
         private void Awake()
         {
             Container = GetComponent<Container>();
-            _tierRunes = transform.Find("VaultModel/TierRunes");
+            _tierParts = transform.Find("VaultModel/TierParts");
         }
 
-        /// <summary>Lights one more rune per tier (checked about once a second; costs nothing when unchanged).</summary>
+        /// <summary>
+        /// Shows the metal work of the vault's tier (timber, bronze, iron ...) and keeps the grid size in step.
+        /// Checked about once a second; costs nothing when unchanged.
+        /// </summary>
         private void Update()
         {
             if (Time.time < _next || Container == null) return;
@@ -30,9 +33,10 @@ namespace StorageCore
             if (tier == _shownTier) return;
             _shownTier = tier;
             VaultTiers.Apply(Container);
-            if (_tierRunes == null) return;
-            foreach (Transform t in _tierRunes)
-                if (int.TryParse(t.name.Replace("Tier", ""), out int n)) t.gameObject.SetActive(n <= tier);
+            if (_tierParts == null) return;
+            int look = Mathf.Clamp(tier, 1, _tierParts.childCount); // higher tiers from a custom table keep the last look
+            foreach (Transform t in _tierParts)
+                if (int.TryParse(t.name.Replace("Tier", ""), out int n)) t.gameObject.SetActive(n == look);
         }
 
         public static bool Is(Container c) => c != null && c.GetComponent<Vault>() != null;
