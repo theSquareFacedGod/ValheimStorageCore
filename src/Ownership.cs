@@ -68,11 +68,12 @@ namespace StorageCore
             float started = Time.realtimeSinceStartup;
             Acquire(list, () =>
             {
-                if (Safety.Debug)
+                if (Safety.Debug && list.Count > 0)
                 {
                     int busy = list.Count(c => c == null || !Util.IsOwner(c) || c.IsInUse());
                     Diagnostics.Log($"[Ownership] Claim {list.Count} chest{(list.Count == 1 ? "" : "s")} ({asked} asked from other players): " +
-                                    $"{list.Count - busy} ready, {busy} busy, {Time.realtimeSinceStartup - started:0.00} s");
+                                    $"{list.Count - busy} ready, {busy} busy, " +
+                                    (Time.realtimeSinceStartup - started).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s");
                 }
                 SetHold(list, wait);
                 try { onReady?.Invoke(); }

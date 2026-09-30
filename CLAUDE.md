@@ -19,6 +19,8 @@ connects all accessible chests in range, and the core window searches, takes, de
   - `VanillaCrafting.cs` hooks for normal stations/building + per-craft material check; `VanillaBridge.cs` runs
     Valheim's `InventoryGui.DoCrafting` for core crafts; `CoreCrafting.cs` recipe/upgrade lists
   - `ChestFilter.cs` filters/tags, `Safety.cs` count checks, `ModCompat.cs` Valheim Plus detection
+  - `VersionCheck.cs` version mismatch warning (RPC `StorageCore_Version`), `Diagnostics.cs` settings summary and
+    debug log lines (only with `LogEveryTransfer`, except the summary)
   - `CorePiece.cs` the three build pieces, `ObeliskBuilder.cs`/`StoneBake.cs`/`Textures.cs`/`ObeliskColor.cs` obelisk visuals
 - `assets/piece_icon.png` build-menu icon (embedded resource `StorageCore.piece_icon.png`)
 - `package/` Thunderstore files: `manifest.json`, `README.md`, `CHANGELOG.md`, `icon.png`; `LICENSE.md` at root
@@ -33,6 +35,11 @@ connects all accessible chests in range, and the core window searches, takes, de
   copied to `BepInEx/plugins/StorageCore/`. User's profile: `%APPDATA%\r2modmanPlus-local\Valheim\profiles\Mod2\`.
 - Test logs: `...\profiles\Mod2\BepInEx\LogOutput.log` (the user uploads it after each test).
 - Release: bump `Plugin.ModVersion` **and** `package/manifest.json`, add a `CHANGELOG.md` entry, user uploads to Thunderstore.
+- Compile check (Claude, allowed any time, touches neither the game nor `bin\`/`dist\`):
+  `& "C:\Program Files\dotnet\dotnet.exe" build StorageCore.csproj -c Release -nologo -v:q "-p:OutputPath=<scratchpad>\build\"`
+- Git: private GitHub repo, branch `main`, commits only as `theSquareFacedGod` (repo-local git config). Git is at
+  `C:\Program Files\Git\cmd\git.exe`. The public identity is only "theSquareFacedGod" – no real names or old handles
+  in any file, commit or text.
 
 ## Working rules (from the user)
 - Talk first: present a plan / list of issues and wait for approval before implementing.

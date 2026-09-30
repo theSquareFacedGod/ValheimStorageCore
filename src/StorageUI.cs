@@ -696,7 +696,7 @@ namespace StorageCore
         {
             _status = s;
             _statusUntil = Time.time + seconds;
-            Diagnostics.Log("[Core] " + s);
+            if (!string.IsNullOrEmpty(s)) Diagnostics.Log("[Core] " + s);
         }
 
         private static void UpdateFooter()

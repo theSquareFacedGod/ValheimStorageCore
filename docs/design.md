@@ -1,8 +1,8 @@
 # Storage Core – design notes
 
 Status of this document: written at the hand-over to Claude Code (end of September 2026), after the 1.1.1 fixes
-were built and tested in single player. Everything here comes from the code in `src/` or from the conversations
-with the user. Points that could not be verified are marked **unclear**.
+were built and tested in single player. Updated 2026-09-30 for 1.1.2 (see §1.9 and §4–§7). Everything here comes from the
+code in `src/` or from the conversations with the user. Points that could not be verified are marked **unclear**.
 
 ---
 
@@ -113,10 +113,19 @@ when everything is full (logged). `LogEveryTransfer` (config section `7 - Debug`
 | Core ZDO `StorageCore_GlowColor` | per-obelisk colour (0xRRGGBB, -1 = default) |
 | `BepInEx/config/StorageCore.cfg` | config (old `*.StorageCore.cfg` is renamed once, `Plugin.OpenConfig`) |
 | `BepInEx/config/StorageCore/<prefix>_<character>.txt` | keep list and pin list per character (`ItemList`) |
-| RPCs | `StorageCore_RequestOwnership`, `StorageCore_OwnershipResponse`, `StorageCore_ConfigRequest`, `StorageCore_Config` |
+| RPCs | `StorageCore_RequestOwnership`, `StorageCore_OwnershipResponse`, `StorageCore_ConfigRequest`, `StorageCore_Config`, `StorageCore_Version` (1.1.2) |
 
-`ConfigSync` (packet version 3): the server sends radius, only-player-built, building/stations use network,
-`RepairNeedsStation` and build cost after the client spawns; only the server peer is accepted as sender.
+`ConfigSync` (packet version 4 since 1.1.2): the server sends radius, only-player-built, building/stations use network,
+`RepairNeedsStation`, build cost and (v4) its mod version after the client spawns; only the server peer is accepted as
+sender. Older clients read the fields they know and ignore the rest.
+
+### 1.9 Version check and diagnostics (1.1.2)
+- `VersionCheck`: on spawn every client sends `StorageCore_Version` (version, reply=false) to everybody; each receiver
+  answers once (reply=true) and warns once per peer (screen + log) if the version differs. A server on 1.1.1 or older is
+  noticed through config packet v3 (no version field). Players on 1.1.1 or older cannot be detected.
+- `Diagnostics`: one settings summary line on every spawn (always). With `LogEveryTransfer`: window status messages
+  (`[Core]`), hotkey messages (`[Message]`), core open summary (chests, stations), build/craft material split
+  (`Build: Wood x2 -> 2 from chests, 0 from inventory`), ownership claims and refusals (`[Ownership]`). No player data.
 
 ---
 
@@ -177,15 +186,19 @@ when everything is full (logged). `LogEveryTransfer` (config section `7 - Debug`
   (counts include chests, exact cost removed); sap is sorted into a Materials chest; no false Valheim Plus warning
   with Craft From Chest off (log: `Harmony: 39 patches applied, 0 failed`).
 
+- 2026-09-30, 1.1.1 single player (logs checked by Claude Code): building from chests works (`RemoveByName Wood x2:
+  removed 2` per floor, exact amounts); Valheim Plus Craft From Chest **on** → one warning, Storage Core steps back,
+  V+ builds from the chests; **off** → no false warning.
+- 2026-09-30, 1.1.2 single player: `Harmony: 42 patches applied, 0 failed`, settings line, build/craft split, Take,
+  Deposit all, Tidy, Refill, Repair all, colours, theme, core craft – all OK, no errors, no safety corrections.
+- 1.1.1 is on Thunderstore (uploaded 2026-09-29).
+
 ### Partially done / not verified
-- Building from chests in 1.1.1: user answered "probably may be chest or inventory" – not verified (suggested test:
-  all wood in a chest, place a wood floor).
-- Valheim Plus with Craft From Chest **on**: only checked against V+ source, never in game.
-- 1.1.1 in multiplayer: not tested.
-- Dedicated server: README says "Not tested on a dedicated server yet". A log from the user's server "Goyheim" shows
+- 1.1.2 in multiplayer (version warning, `[Ownership]` claims between two players): not tested.
+- 1.1.2 Deposit all with `AlwaysKeepEquipped = false` (equipped item taken off first): not tested in game.
+- Dedicated server: README says "Not tested on a dedicated server yet". A log from the user's server shows
   `Using server settings: radius 40 m ...`, which only appears if the server runs the mod – whether that counts as a
   test is **unclear**.
-- 1.1.1 Thunderstore upload: **unclear** (zip `dist\StorageCore-1.1.1.zip` built; user not confirmed upload).
 
 ### Missing (known limitations, from README / conversation)
 - English only. Controller support was proposed for 1.2.0; whether the window works with a controller today is **unclear**.
@@ -203,8 +216,7 @@ when everything is full (logged). `LogEveryTransfer` (config section `7 - Debug`
   `m_multiCraftAmount`, `DoCrafting`), `Util` (`Container.Load/Save/m_loading/m_nview`, `Inventory.Changed`),
   `Ownership.IsCurrentContainer` (`m_currentContainer`), `Registry` station list. Only `VanillaBridge` has a real
   fallback; patches are optional/individual (`Patches.Patch`), so one break disables one feature.
-- **Multiplayer**: every client needs the mod, same version; there is **no version check** (a mismatch warning was
-  proposed). The ownership hand-over depends on RPC timing (`OwnershipRequestTimeout`); chests not handed over are
+- **Multiplayer**: every client needs the mod, same version; since 1.1.2 a mismatch is warned about (see §1.9). The ownership hand-over depends on RPC timing (`OwnershipRequestTimeout`); chests not handed over are
   skipped ("busy"). At normal stations only owned chests (`Usable`) are counted.
 - **Save/load**: all state is in ZDOs and config files; prefab names and ZDO keys must never change. What happens to
   placed cores when the mod is removed: **unclear** (not discussed).
@@ -213,31 +225,28 @@ when everything is full (logged). `LogEveryTransfer` (config section `7 - Debug`
   crafting may conflict. Modded upgrader stations are skipped by the material check.
 - **"Max" for "one of" recipes** in the core adds all qualities together, while vanilla needs enough of one quality
   (no difference when a craft needs 1 item). Not fixed.
-- **Possible minor issues seen in the code (not reported by players):**
-  - The piece description ("Connects every chest ... within N m") is set once at prefab creation with the local radius,
-    so on a server with another radius it may show the wrong number. The core's range circle radius is set in
-    `CoreBlock.Awake`, possibly before the server settings arrive – **unclear** if visible in practice.
-  - The `FilterChestKey` config description still says "Press again to remove the filter", but L now cycles tags.
-- No local compiler in the assistant's cloud workspace: every change so far was compile-checked only by the user's build.
+- Fixed in 1.1.2 (found in the code review of 2026-09-30): piece description and range circle used the local radius
+  on servers; `FilterChestKey` description; Deposit all removed equipped items without unequipping
+  (`AlwaysKeepEquipped = false` → worn and stored at once); `InvUtil.Mergeable` ignored `m_variant` while the safety check
+  counts by variant (could "give back" items of modded stackables with styles).
+- Claude Code compiles on the user's PC: `dotnet build StorageCore.csproj -c Release "-p:OutputPath=<scratchpad>\build\"`
+  (does not touch `bin\`, `dist\` or the game). Git repo on GitHub (private), commits as `theSquareFacedGod`.
 
 ## 6. Open questions (user to decide)
-- Upload 1.1.1 now, or first test building-from-chest / Valheim Plus Craft From Chest on / multiplayer?
-- CHANGELOG line "Items made for a lower world level are no longer counted for crafting, like in vanilla." – user found
-  it confusing; offered rewording: "Crafting from chests now follows Valheim's world level rule (only matters on
-  worlds with a raised world level)." Not decided.
-- Ideas proposed for a small update, not decided: contact line in README (Thunderstore has no comments), version
-  mismatch warning, shield/armor style (variant) picker, recipe list via vanilla checks, Repair via vanilla code,
-  refresh-on-change of the window.
+- Upload 1.1.2 right away, or first a short multiplayer test (version warning, two players on one core)?
+- Ideas proposed for a small update, not decided: contact line in README (Thunderstore has no comments), shield/armor
+  style (variant) picker, recipe list via vanilla checks, Repair via vanilla code, refresh-on-change of the window,
+  "Max" for "one of" recipes per quality.
 - Ideas proposed for 1.2.0, not decided: dedicated server support/testing, translations, controller support,
   Storage Terminal, core range upgrades, upgrader stations.
-- Delete the `src/MaterialDump.cs` stub and the dev leftovers in the project root? Not decided.
+- Decided 2026-09-30: world-level changelog wording (reworded), `MaterialDump.cs` deleted, dev leftovers in the project
+  root kept on disk but gitignored.
 
 ## 7. Next steps (suggested order)
-1. Finish 1.1.1 tests: building from chests; optionally Valheim Plus with Craft From Chest on (expect one warning in the
-   log, no doubled counts); if possible a short multiplayer test (fish, station crafting, two players on one core).
-2. Decide the world-level changelog wording, rebuild, upload `dist\StorageCore-1.1.1.zip`.
-3. Small cleanups (need approval): `FilterChestKey` description, piece description radius, `MaterialDump.cs` stub.
-4. Pick the scope of the next feature release from §6 and plan it (talk first, then implement).
+1. Rebuild 1.1.2 (`build-quick.bat`), quick start check, upload `dist\StorageCore-1.1.2.zip` to Thunderstore.
+2. When possible: multiplayer test with 1.1.2 on both clients (and one client on 1.1.1 to see the warning), with
+   `LogEveryTransfer = true` – the `[Ownership]` lines show claims between the players.
+3. Pick the scope of the next feature release from §6 and plan it (talk first, then implement).
 
 ## 8. Asset status
 | Asset | Status |
