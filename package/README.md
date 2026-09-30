@@ -102,7 +102,8 @@ Build a **Storage Core** and every chest you can access nearby becomes one big, 
 
 ## Multiplayer
 
-Every player needs the mod, all on the same version. Installing it on a dedicated server is recommended: then these
+Every player needs the mod, all on the same version (from 1.1.2 on, the mod warns when versions differ). Installing
+it on a dedicated server is recommended: then these
 server settings are used by everyone: core radius, build cost, only player-built chests, whether stations and building
 use chest materials, and whether Repair all needs a station.
 

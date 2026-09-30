@@ -41,7 +41,15 @@ namespace StorageCore
 
         private void Update()
         {
-            if (_ghost || _marker == null) return;
+            if (_marker == null) return;
+            // Cores near the spawn point are loaded before the server's radius arrives: follow it when it does.
+            float r = ConfigSync.CoreRadius;
+            if (_marker.m_radius != r)
+            {
+                _marker.m_radius = r;
+                _marker.m_nrOfSegments = Mathf.Clamp(Mathf.RoundToInt(r * 4f), 16, 200);
+            }
+            if (_ghost) return;
             bool show = Time.time < _markerUntil;
             if (_marker.gameObject.activeSelf != show) _marker.gameObject.SetActive(show);
         }

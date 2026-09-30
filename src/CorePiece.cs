@@ -96,8 +96,7 @@ namespace StorageCore
 
             var workbench = Find(prefabs, "piece_workbench");
             piece.m_name = !obelisk ? DisplayName + " (Classic)" : scale > 1f ? DisplayName + " (4 m)" : DisplayName;
-            piece.m_description = "Connects every chest you can access within " + ConfigSync.CoreRadius.ToString("0") +
-                                  " m. Search, take, deposit and craft from one place.";
+            piece.m_description = Description(prefabName, ConfigSync.CoreRadius);
             piece.m_enabled = true;
             piece.m_craftingStation = workbench ? workbench.GetComponent<CraftingStation>() : null;
             var wbPiece = workbench ? workbench.GetComponent<Piece>() : null;
@@ -114,16 +113,34 @@ namespace StorageCore
                 MakeObelisk(go, prefabs, scale);
                 var icon = LoadIcon();
                 if (icon != null) piece.m_icon = icon;
-                piece.m_description += scale > 1f ? " A towering 4 m rune-carved storage obelisk." : " A rune-carved storage obelisk.";
             }
             else
             {
                 Tint(go, ModConfig.CoreTint.Value);
-                piece.m_description += " Classic vanilla look.";
             }
 
             Plugin.Log.LogInfo($"Created Storage Core piece '{prefabName}' from '{baseGo.name}'");
             return go;
+        }
+
+        private static string Description(string prefabName, float radius)
+        {
+            string s = "Connects every chest you can access within " + radius.ToString("0") + " m. Search, take, deposit and craft from one place.";
+            if (prefabName == ClassicPrefabName) return s + " Classic vanilla look.";
+            return s + (prefabName == TallPrefabName ? " A towering 4 m rune-carved storage obelisk." : " A rune-carved storage obelisk.");
+        }
+
+        /// <summary>
+        /// Build menu text with the radius that really applies. The pieces are created before the server's settings
+        /// arrive, so on a server with another radius the text is updated then.
+        /// </summary>
+        public static void ApplyRadius(float radius)
+        {
+            foreach (var p in _prefabs)
+            {
+                var piece = p != null ? p.GetComponent<Piece>() : null;
+                if (piece != null) piece.m_description = Description(p.name, radius);
+            }
         }
 
         /// <summary>Set the build cost of both Storage Core pieces (used when the server's cost arrives).</summary>

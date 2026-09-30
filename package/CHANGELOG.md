@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+- New: a warning on screen and in the log when another player or the server has a different Storage Core version.
+  Everyone needs the same version.
+- On a server with its own core radius, the build menu text and the range circle of the core now show the server's
+  radius.
+- The description of the `FilterChestKey` setting now explains the category tags.
+
 ## 1.1.1
 - Fixed: recipes that take "one of these" ingredients, like **raw fish**, did not use up the ingredient and gave too
   little (a Northern salmon gave 1 raw fish instead of 3). This happened whenever the mod was installed, also with the
@@ -15,7 +22,7 @@
 - The **Smelter** tag now means smelter and blast furnace only (ores, scrap, coal). Sap and soft tissue from the eitr
   refinery no longer go into Smelter chests.
 - The "Crafted" message in the core shows the real amount, lucky bonus crafts included.
-- Items made for a lower world level are no longer counted for crafting, like in vanilla.
+- Crafting from chests now follows Valheim's world level rule (only matters on worlds with a raised world level).
 
 ## 1.1.0
 - New piece: **Storage Core (4 m)**, a bigger obelisk. Existing Storage Cores are not changed.

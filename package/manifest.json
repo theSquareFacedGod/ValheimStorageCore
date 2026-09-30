@@ -1,6 +1,6 @@
 {
   "name": "StorageCore",
-  "version_number": "1.1.1",
+  "version_number": "1.1.2",
   "website_url": "",
   "description": "Magic Storage / Refined Storage style Storage Core: connect nearby chests, search them, take and deposit items with smart stacking and a keep list, and craft using nearby stations.",
   "dependencies": [

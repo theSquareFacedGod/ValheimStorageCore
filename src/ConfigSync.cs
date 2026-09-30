@@ -54,13 +54,14 @@ namespace StorageCore
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             var pkg = new ZPackage();
-            pkg.Write(3); // version
+            pkg.Write(4); // package version; older clients read the fields they know and ignore the rest
             pkg.Write(ModConfig.CoreRadius.Value);
             pkg.Write(ModConfig.OnlyPlayerBuilt.Value);
             pkg.Write(ModConfig.BuildingUsesNetwork.Value);
             pkg.Write(ModConfig.VanillaStationsUseNetwork.Value);
             pkg.Write(ModConfig.RepairNeedsStation.Value);
             pkg.Write(ModConfig.BuildCost.Value ?? "");
+            pkg.Write(Plugin.ModVersion);
             ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcConfig, pkg);
         }
 
@@ -79,9 +80,12 @@ namespace StorageCore
                 _vanilla = pkg.ReadBool();
                 _repairNeedsStation = version >= 2 ? pkg.ReadBool() : ModConfig.RepairNeedsStation.Value;
                 _buildCost = version >= 3 ? pkg.ReadString() : null;
+                string modVersion = version >= 4 ? pkg.ReadString() : null; // null: the server runs 1.1.1 or older
                 _fromServer = true;
                 CorePiece.ApplyBuildCost(BuildCost);
+                CorePiece.ApplyRadius(_radius);
                 Plugin.Log.LogInfo($"Using server settings: radius {_radius} m, build cost {BuildCost}");
+                VersionCheck.Compare(sender, modVersion);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Bad config package from server: {e.Message}"); }
         }

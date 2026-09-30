@@ -14,7 +14,7 @@ namespace StorageCore
         public const string ModGuid = "valheim.storagecore";
         public const string ConfigFileName = "StorageCore.cfg";
         public const string ModName = "Storage Core";
-        public const string ModVersion = "1.1.1";
+        public const string ModVersion = "1.1.2";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -201,7 +201,7 @@ namespace StorageCore
                     new AcceptableValueRange<float>(0.2f, 5f)));
 
             FilterChestKey = cfg.Bind("5 - Keys", "FilterChestKey", KeyCode.L,
-                "Look at a chest and press this to make it only accept the item types currently inside it. Press again to remove the filter.");
+                "Look at a chest and press this to make it only accept the item types currently inside it. Press again to cycle through the category tags (Food, Armor, Smelter ...), then off. Shift + this key removes the filter.");
             DebugLogging = cfg.Bind("7 - Debug", "LogEveryTransfer", false,
                 "Write every take/store/craft with before/after item counts to the BepInEx log. Useful for multiplayer testing.");
 
