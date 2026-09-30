@@ -5,6 +5,9 @@ dist/
 decompiled/
 build.log
 
+# local Claude Code settings (contain local paths)
+.claude/settings.local.json
+
 # dev leftovers in the project root, not used by the build
 /baked_stone.png
 /baked_stone_n.png
