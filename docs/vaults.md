@@ -187,6 +187,9 @@ support rules kept (wood), placeholder build-menu icon = the wood chest's icon, 
 - `Harmony: N patches applied, 0 failed`; no `[Safety]` corrections in the log.
 
 ## 13. Open questions for the user (ask when planning)
+Answered 2026-10-01 for phase 2: use the tier table of §4 as a start; **leave the Deep North tier out for now**
+(7 tiers until its materials are known); **full refund also when destroyed by damage**.
+
 - Final tier costs/stations, and the Deep North tier's materials, station and name.
 - Vault list: new tab in the core window, or a section in the Storage tab?
 - Glow colour: fixed default, own colour swatches per vault, or follow the nearest core?

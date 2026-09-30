@@ -61,6 +61,7 @@ namespace StorageCore
                 Locator.Update();
                 StorageUI.Tick();
                 VaultPanel.Tick();
+                VaultPiece.Tick();
                 Hotkeys.Update();
                 VanillaCrafting.Update();
             }
