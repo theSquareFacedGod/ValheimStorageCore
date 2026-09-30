@@ -115,10 +115,12 @@ namespace StorageCore
         public static ConfigEntry<bool> ObeliskAura;
         public static ConfigEntry<bool> ShowVault;
         public static ConfigEntry<string> VaultBuildCost;
+        public static ConfigEntry<string> VaultTiers;
 
         // Keys
         public static ConfigEntry<KeyCode> ExcludeChestKey;
         public static ConfigEntry<KeyCode> FilterChestKey;
+        public static ConfigEntry<KeyCode> VaultUpgradeKey;
         public static ConfigEntry<bool> DebugLogging;
 
         // UI
@@ -199,6 +201,9 @@ namespace StorageCore
                 "Show the Rune Vault (stone storage block for the Storage Core) in the hammer menu. Restart required.");
             VaultBuildCost = cfg.Bind("4 - Piece", "VaultBuildCost", "Wood:10,Stone:10",
                 "Build cost of the Rune Vault, as PrefabName:Amount pairs separated by commas. Needs a workbench. Synced from the server.");
+            VaultTiers = cfg.Bind("4 - Piece", "VaultTiers", StorageCore.VaultTiers.DefaultTable,
+                "Rune Vault upgrades, one entry per tier from tier 2 on, separated by ';': Slots=Item:Amount,Item:Amount@StationPrefab. " +
+                "Slots are rounded up to full rows of 8 and never go down from tier to tier. Synced from the server.");
 
             UIScale = cfg.Bind("6 - UI", "UIScale", 1f,
                 new ConfigDescription("Size of the Storage Core window (also adjustable with the - / + buttons in the window). Only affects you.",
@@ -217,6 +222,8 @@ namespace StorageCore
 
             ExcludeChestKey = cfg.Bind("5 - Keys", "ExcludeChestKey", KeyCode.K,
                 "Look at a chest and press this to exclude it from (or re-include it in) nearby Storage Cores.");
+            VaultUpgradeKey = cfg.Bind("5 - Keys", "VaultUpgradeKey", KeyCode.U,
+                "Look at a Rune Vault and press this to upgrade it to the next tier (materials from your inventory and the connected chests).");
 
             RemoveOldEntries(cfg, new ConfigDefinition("4 - Piece", "CoreRecipe"), new ConfigDefinition("7 - Debug", "DumpMaterials"));
         }

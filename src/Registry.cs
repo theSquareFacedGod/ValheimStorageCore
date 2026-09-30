@@ -28,6 +28,8 @@ namespace StorageCore
                 __instance.gameObject.AddComponent<ContainerTracker>().Container = __instance;
             Containers.Add(__instance);
             Ownership.RegisterRpcs(__instance, nview);
+            // Rune Vault: grid size from its tier before the first load (Valheim loads the items right after Awake)
+            if (Vault.Is(__instance)) VaultTiers.Apply(__instance);
         }
 
         public static bool IsExcluded(Container c)

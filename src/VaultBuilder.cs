@@ -68,11 +68,28 @@ namespace StorageCore
                 Box(model, "Strip", glowMat, q * new Vector3(0, stripMid, BodyHalf + 0.004f), new Vector3(0.05f, stripLen, 0.012f), q);
                 foreach (float x in new[] { -0.042f, 0.042f })
                     Box(model, "StripBar", ironMat, q * new Vector3(x, stripMid, BodyHalf + 0.008f), new Vector3(0.024f, stripLen + 0.02f, 0.02f), q);
-                // one rune left of the strip (tier 1; later tiers light more runes)
-                var p = q * new Vector3(-0.2f, stripMid, BodyHalf + 0.003f);
-                Box(model, "Rune", glowMat, p, new Vector3(0.018f, 0.12f, 0.006f), q);
-                Box(model, "RuneA", glowMat, p + q * new Vector3(-0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, 40));
-                Box(model, "RuneB", glowMat, p + q * new Vector3(0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, -40));
+                // one rune left of the strip (tier 1; each higher tier lights one more, see TierRunes below)
+                RuneGlyph(model, glowMat, q, new Vector3(-0.2f, stripMid, BodyHalf + 0.003f));
+            }
+
+            // Runes of tiers 2-7: one more on every side per tier, switched on by the Vault component.
+            var tierRunes = new GameObject("TierRunes");
+            tierRunes.layer = layer;
+            tierRunes.transform.SetParent(model.transform, false);
+            Vector2[] slots = { new Vector2(0.2f, 0f), new Vector2(-0.2f, 0.19f), new Vector2(0.2f, 0.19f),
+                                new Vector2(-0.2f, -0.19f), new Vector2(0.2f, -0.19f), new Vector2(-0.31f, 0f) };
+            var tierGroups = new List<GameObject>();
+            for (int t = 0; t < slots.Length; t++)
+            {
+                var g = new GameObject("Tier" + (t + 2));
+                g.layer = layer;
+                g.transform.SetParent(tierRunes.transform, false);
+                for (int i = 0; i < 4; i++)
+                {
+                    var q = Quaternion.Euler(0, i * 90f, 0);
+                    RuneGlyph(g, glowMat, q, new Vector3(slots[t].x, stripMid + slots[t].y, BodyHalf + 0.003f));
+                }
+                tierGroups.Add(g);
             }
             // flat rune inlay on top (flat, so vaults still stack)
             Box(model, "TopRune", glowMat, new Vector3(0, VaultSize + 0.002f, 0), new Vector3(0.13f, 0.004f, 0.13f), Quaternion.Euler(0, 45, 0));
@@ -95,7 +112,21 @@ namespace StorageCore
                         sp.transform.localPosition = new Vector3(x, y, z);
                     }
 
-            CombineStatic(model, null);
+            CombineStatic(model, tierRunes);
+            foreach (var g in tierGroups)
+            {
+                CombineStatic(g, null);
+                g.SetActive(false); // a new vault is tier 1
+            }
+        }
+
+        /// <summary>A small glowing rune (a stave with two slanted twigs) on a vault face.</summary>
+        private static void RuneGlyph(GameObject parent, Material glowMat, Quaternion q, Vector3 localPos)
+        {
+            var p = q * localPos;
+            Box(parent, "Rune", glowMat, p, new Vector3(0.018f, 0.12f, 0.006f), q);
+            Box(parent, "RuneA", glowMat, p + q * new Vector3(-0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, 40));
+            Box(parent, "RuneB", glowMat, p + q * new Vector3(0.026f, 0.03f, 0), new Vector3(0.06f, 0.014f, 0.006f), q * Quaternion.Euler(0, 0, -40));
         }
 
         /// <summary>

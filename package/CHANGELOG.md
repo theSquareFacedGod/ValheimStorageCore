@@ -4,6 +4,10 @@
 - New piece: **Rune Vault**, a 1 m stone storage block for the Storage Core (16 slots). It is filled and emptied
   through the core; E on a vault shows its info and a "Drop all items" button. It can only be removed when empty, and
   a destroyed vault leaves its items in crates. Build cost `VaultBuildCost` (synced from the server).
+- **Vault upgrades**: look at a vault and press **U** (or use the Upgrade button in its panel) to raise its tier
+  in place: 16 → 24 → 32 → 40 → 48 → 56 → 64 slots, with materials from the biomes (bronze, iron, silver, black metal,
+  black marble and eitr, flametal) and a forge or black forge near the vault. Items stay where they are. Removing a
+  vault gives back the build cost and everything paid for upgrades. Tier table `VaultTiers` (synced from the server).
 
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.

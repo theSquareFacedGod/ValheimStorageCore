@@ -121,6 +121,18 @@ namespace StorageCore
             if (InputBlock.AnyOpen) return;
             var player = Player.m_localPlayer;
             if (player == null) return;
+            if (KeyInput.GetKeyDown(ModConfig.VaultUpgradeKey.Value) && !GameUIBusy())
+            {
+                // U on a Rune Vault: upgrade it (works without a core too; the core only adds its chests' materials)
+                var h = player.GetHoverObject();
+                var v = h ? h.GetComponentInParent<Container>() : null;
+                if (v != null && Vault.Is(v))
+                {
+                    if (!StorageNetwork.HasAccess(v)) { Util.Message("$msg_cantopen", true); return; }
+                    VaultTiers.TryUpgrade(v, msg => Util.Message(msg, true));
+                    return;
+                }
+            }
             bool exclude = KeyInput.GetKeyDown(ModConfig.ExcludeChestKey.Value);
             bool filter = !exclude && KeyInput.GetKeyDown(ModConfig.FilterChestKey.Value);
             bool clearFilter = filter && KeyInput.Shift;

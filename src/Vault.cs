@@ -7,11 +7,33 @@ namespace StorageCore
     /// <summary>Marks a Rune Vault. The vault itself is a normal Container on the same object.</summary>
     internal class Vault : MonoBehaviour
     {
-        public const string TierKey = "StorageCore_VaultTier"; // phase 2 (upgrades); missing = tier 1
+        public const string TierKey = "StorageCore_VaultTier"; // missing = tier 1
 
         public Container Container { get; private set; }
+        private Transform _tierRunes;
+        private int _shownTier = -1;
+        private float _next;
 
-        private void Awake() => Container = GetComponent<Container>();
+        private void Awake()
+        {
+            Container = GetComponent<Container>();
+            _tierRunes = transform.Find("VaultModel/TierRunes");
+        }
+
+        /// <summary>Lights one more rune per tier (checked about once a second; costs nothing when unchanged).</summary>
+        private void Update()
+        {
+            if (Time.time < _next || Container == null) return;
+            _next = Time.time + 1f + UnityEngine.Random.value * 0.2f;
+            if (Util.GetZDO(Container) == null) return;
+            int tier = Tier(Container);
+            if (tier == _shownTier) return;
+            _shownTier = tier;
+            VaultTiers.Apply(Container);
+            if (_tierRunes == null) return;
+            foreach (Transform t in _tierRunes)
+                if (int.TryParse(t.name.Replace("Tier", ""), out int n)) t.gameObject.SetActive(n <= tier);
+        }
 
         public static bool Is(Container c) => c != null && c.GetComponent<Vault>() != null;
 
@@ -84,6 +106,9 @@ namespace StorageCore
             return Util.Localize(
                 $"{VaultPiece.DisplayName}  <color=#b0b0b0>Tier {Tier(c)} · {UsedSlots(c)}/{TotalSlots(c)} slots</color>" +
                 "\n[<color=yellow><b>$KEY_Use</b></color>] Vault info" +
+                (Tier(c) < VaultTiers.MaxTier
+                    ? $"\n[<color=yellow><b>{ModConfig.VaultUpgradeKey.Value}</b></color>] Upgrade to {VaultTiers.NextText(c)}"
+                    : "") +
                 (Registry.IsInAnyCoreRange(c.transform.position) ? "" : "\n<color=#ff9a6a>No Storage Core in range</color>"));
         }
 

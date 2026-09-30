@@ -24,6 +24,9 @@ namespace StorageCore
             // Rune Vaults: network-only (E opens the vault panel), removable only when empty
             Patch(h, typeof(Container), "Interact", prefix: Hm(typeof(Vault), nameof(Vault.Container_Interact_Prefix)));
             Patch(h, typeof(Container), "CanBeRemoved", postfix: Hm(typeof(Vault), nameof(Vault.Container_CanBeRemoved_Postfix)));
+            // Rune Vault tiers: grid grows before every load; upgrade materials are refunded with the build cost
+            Patch(h, typeof(Container), "Load", prefix: Hm(typeof(VaultTiers), nameof(VaultTiers.Container_Load_Prefix)));
+            Patch(h, typeof(Piece), "DropResources", postfix: Hm(typeof(VaultTiers), nameof(VaultTiers.Piece_DropResources_Postfix)));
 
             // Tracking of containers / stations
             Patch(h, typeof(Container), "Awake", postfix: Hm(typeof(Registry), nameof(Registry.Container_Awake_Postfix)));

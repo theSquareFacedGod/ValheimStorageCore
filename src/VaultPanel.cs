@@ -109,7 +109,15 @@ namespace StorageCore
                 (excluded ? "<color=#ff8080>Disconnected from the Storage Core (K on the vault)</color>\n"
                           : core ? "Connected to a Storage Core: take and store items in the core window.\n"
                                  : "<color=#ff9a6a>No Storage Core in range - build one within its radius to use this vault.</color>\n") +
-                $"<color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>Only removable when empty. Upgrades come in a later version.</color>";
+                $"Next: {VaultTiers.NextText(_vault)}\n" +
+                $"<color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>Only removable when empty; gives back everything paid.</color>";
+        }
+
+        private static void OnUpgrade()
+        {
+            if (_vault == null) return;
+            var vault = _vault;
+            VaultTiers.TryUpgrade(vault, msg => { SetStatus(msg); _nextRefresh = 0f; });
         }
 
         private static void OnDrop()
@@ -178,10 +186,12 @@ namespace StorageCore
             _info = UIFactory.Label(inner.transform, "Info", "", 18, TextAnchor.UpperLeft, UIFactory.TextColor);
             _info.rectTransform.Fill(12);
 
+            var upgrade = UIFactory.Button(panel, "Upgrade", "Upgrade", 19, OnUpgrade, out _);
+            ((RectTransform)upgrade.transform).TopLeft(16, 226, 170, 44);
             var drop = UIFactory.Button(panel, "DropAll", "Drop all items", 19, OnDrop, out _dropLabel);
-            ((RectTransform)drop.transform).TopLeft(16, 226, 300, 44);
+            ((RectTransform)drop.transform).TopLeft(196, 226, 220, 44);
             var closeBtn = UIFactory.Button(panel, "CloseBottom", "Close", 19, Close, out _);
-            ((RectTransform)closeBtn.transform).TopLeft(W - 176, 226, 160, 44);
+            ((RectTransform)closeBtn.transform).TopLeft(W - 136, 226, 120, 44);
 
             _status = UIFactory.Label(panel, "Status", "", 16, TextAnchor.MiddleLeft, UIFactory.TextDim);
             _status.rectTransform.TopLeft(20, 280, W - 40, 36);

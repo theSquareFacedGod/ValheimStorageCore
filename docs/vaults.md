@@ -165,7 +165,7 @@ Steps:
 - ZDO keys / prefab name fixed forever once released: `piece_storagevault`, `StorageCore_VaultTier`, `StorageCore_VaultPaid`.
 
 ## 11. Suggested phases (plan each with the user first)
-Status: **phase 1 implemented on branch `vaults` (2026-09-30), not tested in game yet.** Decisions taken for phase 1:
+Status: **phase 1 implemented on branch `vaults` (2026-09-30); phase 2 (tiers 1-7, U key + panel button, refund of upgrade materials via `Piece.DropResources` postfix, `VaultTiers` config + config packet v6, one more lit rune per tier) implemented on branch `vaults-p2` (2026-10-01). Neither tested in game yet.** Decisions taken for phase 1:
 1 m cube with cut corners like the obelisk, same build-menu tab as the Storage Core (Crafting – vanilla has no
 "Storage" tab), cost Wood 10 + Stone 10 at the workbench (`VaultBuildCost`, server-synced, config packet v5), chest
 support rules kept (wood), placeholder build-menu icon = the wood chest's icon, version 1.2.0 (dev).

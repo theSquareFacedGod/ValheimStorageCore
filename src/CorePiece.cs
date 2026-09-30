@@ -160,7 +160,8 @@ namespace StorageCore
             catch (Exception e) { Plugin.Log.LogWarning($"Could not set the Storage Core build cost: {e.Message}"); }
         }
 
-        internal static Piece.Requirement[] ParseRecipe(List<GameObject> prefabs, string recipe)
+        /// <param name="fallback">Build pieces need a cost: an empty/unreadable recipe becomes 10 Wood. Upgrade costs pass false.</param>
+        internal static Piece.Requirement[] ParseRecipe(List<GameObject> prefabs, string recipe, bool fallback = true)
         {
             var list = new List<Piece.Requirement>();
             foreach (var part in (recipe ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
@@ -176,7 +177,7 @@ namespace StorageCore
                 }
                 list.Add(new Piece.Requirement { m_resItem = drop, m_amount = amount, m_amountPerLevel = 0, m_recover = true });
             }
-            if (list.Count == 0)
+            if (list.Count == 0 && fallback)
             {
                 var wood = Find(prefabs, "Wood");
                 if (wood) list.Add(new Piece.Requirement { m_resItem = wood.GetComponent<ItemDrop>(), m_amount = 10, m_recover = true });
