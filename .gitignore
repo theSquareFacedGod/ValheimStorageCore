@@ -1,0 +1,12 @@
+bin/
+obj/
+libs/
+dist/
+decompiled/
+build.log
+
+# dev leftovers in the project root, not used by the build
+/baked_stone.png
+/baked_stone_n.png
+/material_dump.txt
+/obelisk_debug.txt

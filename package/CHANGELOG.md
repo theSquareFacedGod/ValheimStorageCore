@@ -1,0 +1,45 @@
+# Changelog
+
+## 1.1.1
+- Fixed: recipes that take "one of these" ingredients, like **raw fish**, did not use up the ingredient and gave too
+  little (a Northern salmon gave 1 raw fish instead of 3). This happened whenever the mod was installed, also with the
+  fish in your own inventory. They now work exactly like vanilla: one fish of the level Valheim picks is used up and you
+  get the full amount.
+- The safety check now also covers crafts at normal stations that use chest materials, and "one of these" recipes
+  (checked by fish type and level).
+- Items the safety check gives back go into a chest with room when your inventory is full, instead of being dropped
+  (a fish dropped into water would swim away).
+- Valheim Plus "Craft From Chest": while it is on, Storage Core leaves normal stations and the build menu to Valheim
+  Plus. Before, both mods counted the same chests, so everything showed twice and you could craft or build with half
+  the materials.
+- The **Smelter** tag now means smelter and blast furnace only (ores, scrap, coal). Sap and soft tissue from the eitr
+  refinery no longer go into Smelter chests.
+- The "Crafted" message in the core shows the real amount, lucky bonus crafts included.
+- Items made for a lower world level are no longer counted for crafting, like in vanilla.
+
+## 1.1.0
+- New piece: **Storage Core (4 m)**, a bigger obelisk. Existing Storage Cores are not changed.
+- **Obelisk colour in game**: colour dots at the top of the window change that obelisk's glow, crystals and sparks,
+  for everyone.
+- **Themes** for the window: Valheim, Dark stone, Frost, Ember, Mistlands (Theme button, saved per player).
+- **Category tags for chests**: press L again after the item filter to cycle Food, Armor, Weapons, Materials,
+  Smelter, Tools, Trophies, Misc. Shift + L removes the filter. New **Smelter** category for ores, scrap and fuel.
+- The category buttons also filter the Crafting and Upgrade tabs.
+- **Crafting and upgrading in the core now use Valheim's own crafting code**: lucky bonus crafts (+1), more output
+  from better "one of these" ingredients (lowest quality used first), skill experience, crafting stats, cheat marks
+  and changes by other crafting mods all work exactly like at the station.
+- Fixed: recipes that take "one of these" ingredients could fail at normal stations when the ingredient was only in
+  the chests.
+- Faster mouse wheel scrolling (like Valheim's own lists, config `ScrollSpeed`).
+- Even spacing between the inventory slots.
+- Fixed: the cursor could flicker while the window was open.
+- Performance: the obelisk is drawn with far fewer parts; chest checks are cached.
+- New mod icon and build-menu icon from the real in-game obelisk.
+
+## 1.0.1
+- New **?** button at the top of the window: shows all controls on one page, one control per line.
+- The inventory panel fits any inventory size (Valheim's own or bigger ones from other mods); the help text no
+  longer runs over the window.
+
+## 1.0.0
+- First release.
