@@ -172,7 +172,7 @@ namespace StorageCore
                 var drop = itemGo ? itemGo.GetComponent<ItemDrop>() : null;
                 if (drop == null)
                 {
-                    Plugin.Log.LogWarning($"BuildCost: unknown item '{kv[0]}'");
+                    Plugin.Log.LogWarning($"Unknown item '{kv[0].Trim()}' in the cost '{recipe}' (check the prefab name in StorageCore.cfg)");
                     continue;
                 }
                 list.Add(new Piece.Requirement { m_resItem = drop, m_amount = amount, m_amountPerLevel = 0, m_recover = true });
