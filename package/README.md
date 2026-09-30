@@ -4,6 +4,7 @@ A standalone storage network for Valheim, inspired by Magic Storage (Terraria) a
 Only needs BepInEx.
 
 Build a **Storage Core** and every chest you can access nearby becomes one big, searchable storage.
+Replace your pile of chests with **Rune Vaults**: stone storage blocks for the core that you upgrade in place.
 
 ## Screenshots
 
@@ -30,6 +31,18 @@ Build a **Storage Core** and every chest you can access nearby becomes one big, 
 **All controls** on one page (the ? button)
 
 ![Controls page](https://i.imgur.com/Q1LRE0L.png)
+
+**Rune Vaults:** tier 1 to 7, each tier shows what it is made of
+
+<!-- IMGUR_TODO: all seven vault tiers in a row, e.g. ![Rune Vault tiers 1 to 7](https://i.imgur.com/XXXXXXX.png) -->
+
+**Stacked vaults** next to a Storage Core
+
+<!-- IMGUR_TODO: a wall of stacked vaults with a core, e.g. ![Rune Vaults stacked next to a Storage Core](https://i.imgur.com/XXXXXXX.png) -->
+
+**Vault panel:** press E on a vault
+
+<!-- IMGUR_TODO: the vault panel (tier, slots, filter, Upgrade / Drop all), e.g. ![Vault panel](https://i.imgur.com/XXXXXXX.png) -->
 
 ## Features
 
@@ -85,6 +98,35 @@ Build a **Storage Core** and every chest you can access nearby becomes one big, 
   Right-click the box to clear it.
 - **Window size**: use the - / + buttons in the window header (saved per player).
 
+## Rune Vaults
+
+Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to the core, needs a workbench).
+
+- **1 m block with 16 slots** that snaps side by side and on top of other vaults, so a few vaults replace a wall of
+  chests. Costs 10 Wood and 10 Stone (configurable with `VaultBuildCost`).
+- **Used through the core**: a vault is a normal chest for the Storage Core (take, store, crafting, Tidy, Refill,
+  filters with **L**, disconnect with **K**), but it has no chest window of its own.
+- **E on a vault** opens its panel: tier, used slots, filter, the next upgrade, an **Upgrade** button and
+  **Drop all items** (click twice), which empties the vault into floating crates next to it, e.g. while rebuilding.
+- **Upgrade in place**: look at a vault and press **U** (or use the Upgrade button). Items stay where they are, the
+  vault just gets bigger. Materials come from your inventory and the chests of a core nearby, and the station must be
+  near the vault:
+
+  | Tier | Slots | Upgrade cost | Station |
+  |---|---|---|---|
+  | 1 | 16 | build cost | Workbench |
+  | 2 | 24 | 4 Bronze, 10 Fine wood | Forge |
+  | 3 | 32 | 6 Iron, 10 Stone | Forge |
+  | 4 | 40 | 6 Silver, 6 Obsidian | Forge |
+  | 5 | 48 | 8 Black metal, 6 Linen thread | Forge |
+  | 6 | 56 | 10 Black marble, 4 Eitr | Black forge |
+  | 7 | 64 | 6 Flametal, 10 Grausten | Black forge |
+
+  The table is configurable (`VaultTiers`). Each tier shows what it is made of: timber, bronze, iron, silver or
+  black metal fittings, eitr glow, flametal.
+- **Nothing is lost**: a vault with items in it cannot be removed with the hammer (empty it first). Removing a vault
+  gives back its build cost **and everything paid for its upgrades**. A destroyed vault leaves its items in crates.
+
 ## Fast, but fair
 
 - Taking and storing is instant: no animations, no waiting.
@@ -103,16 +145,17 @@ Build a **Storage Core** and every chest you can access nearby becomes one big, 
 
 ## Multiplayer
 
-Every player needs the mod, all on the same version (from 1.1.2 on, the mod warns when versions differ). Installing
-it on a dedicated server is recommended: then these
-server settings are used by everyone: core radius, build cost, only player-built chests, whether stations and building
-use chest materials, and whether Repair all needs a station.
+Every player needs the mod, all on the same version (from 1.1.2 on, the mod warns when versions differ). Players on an
+older version cannot see Rune Vaults. Installing it on a dedicated server is recommended: then these server settings
+are used by everyone: core radius, build costs of the core and the vault, the vault tier table, only player-built
+chests, whether stations and building use chest materials, and whether Repair all needs a station.
 
 ## Configuration
 
 `BepInEx/config/StorageCore.cfg` (created after the first start). Keep lists and pins are stored per character in
 `BepInEx/config/StorageCore/`. The build menu entries can be hidden one by one (`BuildMenuObelisk`, `BuildMenuObelisk4m`,
-`BuildMenuClassic`).
+`BuildMenuClassic`, `BuildMenuVault`). Vault settings: `VaultBuildCost`, `VaultTiers` (one entry per tier from tier 2 on,
+`Slots=Item:Amount,Item:Amount@StationPrefab`, separated by `;`) and `VaultUpgradeKey` (default U).
 
 ## Known limitations
 
@@ -125,6 +168,9 @@ use chest materials, and whether Repair all needs a station.
 - Other mods that also let you craft or build from chests (craft-from-containers mods) may conflict. Use one of them.
 - Tested in single player and in a player-hosted game with two players. Not tested on a dedicated server yet; install
   the mod on the server as well.
+- **Rune Vaults need the mod**: if you remove Storage Core, vaults and their contents are gone from the game until you
+  install it again. Empty them first (Drop all items).
+- Rune Vaults have no Deep North tier yet.
 
 ## Installing manually / with r2modman
 
