@@ -200,6 +200,13 @@ namespace StorageCore
                 Plugin.Log.LogInfo($"Rune Vault: in hammer {(inHammer ? "yes" : "no")} (setting BuildMenuVault {ModConfig.ShowVault.Value}), " +
                                    $"known {(known ? "yes" : "no")}, requirements known {(station ? "yes" : "no")}, " +
                                    $"category {piece.m_category}, materials not discovered yet: {(missing.Count > 0 ? string.Join(", ", missing.ToArray()) : "none")}");
+                // Valheim only looks for newly unlocked pieces when the inventory changes, so a player who already
+                // knows workbench, wood and stone would not see the vault until picking something up. Check now.
+                if (inHammer && !known && station && missing.Count == 0)
+                {
+                    var m = HarmonyLib.AccessTools.Method(typeof(Player), "UpdateKnownRecipesList");
+                    if (m != null) { m.Invoke(p, null); Plugin.Log.LogInfo("Rune Vault: unlocked for this character"); }
+                }
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Rune Vault check failed: {e.Message}"); }
         }
