@@ -165,10 +165,16 @@ Steps:
 - ZDO keys / prefab name fixed forever once released: `piece_storagevault`, `StorageCore_VaultTier`, `StorageCore_VaultPaid`.
 
 ## 11. Suggested phases (plan each with the user first)
-Status: **phase 1 implemented on branch `vaults` (2026-09-30); phase 2 (tiers 1-7, U key + panel button, refund of upgrade materials via `Piece.DropResources` postfix, `VaultTiers` config + config packet v6, one more lit rune per tier) implemented on branch `vaults-p2` (2026-10-01). Neither tested in game yet.** Decisions taken for phase 1:
+Status (2026-10-01, branch `vaults`): **phases 1 and 2 implemented and tested in single player** – build, panel,
+Drop all (crates), not removable while full, upgrades 1→7 (station checks), refund of upgrade materials. Stacking
+fixed twice (collision on the `piece` layer; `WearNTear.m_supports = true` – the chest clone had `false`, Valheim then
+refuses pieces on top) – the second fix is **not tested yet**. Tier looks by material (timber, bronze, iron, silver,
+black metal, marble + eitr glow, flametal + glow), carved runes; user: tiers 1–2 "good enough for now", 3–7 not
+looked at. Decisions taken for phase 1:
 1 m cube with cut corners like the obelisk, same build-menu tab as the Storage Core (Crafting – vanilla has no
 "Storage" tab), cost Wood 10 + Stone 10 at the workbench (`VaultBuildCost`, server-synced, config packet v5), chest
-support rules kept (wood), placeholder build-menu icon = the wood chest's icon, version 1.2.0 (dev).
+support material kept (wood), build-menu icon drawn in code, version 1.2.0 (dev). A vault is unlocked right after
+spawning (Valheim otherwise only checks for new pieces when the inventory changes).
 
 1. **Vault piece, tier 1**: prefab, model v1, network-only interact + vault panel (info, Drop all), hover text,
    not-removable-while-full, loot crates on destruction, snap points. Test: build, fill via core, drop all, remove.
