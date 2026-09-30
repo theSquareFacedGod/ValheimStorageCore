@@ -39,7 +39,20 @@ namespace StorageCore
                 if (int.TryParse(t.name.Replace("Tier", ""), out int n)) t.gameObject.SetActive(n == look);
         }
 
-        public static bool Is(Container c) => c != null && c.GetComponent<Vault>() != null;
+        // Is() runs for every chest once a second (Container.Load prefix) and on every hover: cache the answer per
+        // object instead of calling GetComponent each time. Instance ids are never reused in a session.
+        private static readonly Dictionary<int, bool> IsCache = new Dictionary<int, bool>();
+
+        public static bool Is(Container c)
+        {
+            if (c == null) return false;
+            int id = c.GetInstanceID();
+            if (IsCache.TryGetValue(id, out bool v)) return v;
+            if (IsCache.Count > 8192) IsCache.Clear();
+            v = c.GetComponent<Vault>() != null;
+            IsCache[id] = v;
+            return v;
+        }
 
         public static int Tier(Container c)
         {

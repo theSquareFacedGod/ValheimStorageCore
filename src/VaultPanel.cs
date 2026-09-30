@@ -20,6 +20,7 @@ namespace StorageCore
         private static GameObject _root;
         private static Text _title, _info, _status, _dropLabel;
         private static Container _vault;
+        private static ZNetView _nview; // cached: the close check runs every frame
         private static int _openedFrame;
         private static float _nextRefresh;
         private static float _confirmUntil;
@@ -40,6 +41,7 @@ namespace StorageCore
             }
             if (InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide();
             _vault = vault;
+            _nview = Util.GetNView(vault);
             _openedFrame = Time.frameCount;
             _confirmUntil = 0f;
             _status.text = "";
@@ -55,6 +57,7 @@ namespace StorageCore
             IsOpen = false;
             ClosedFrame = Time.frameCount;
             _vault = null;
+            _nview = null;
             if (_root) _root.SetActive(false);
             try { EventSystem.current?.SetSelectedGameObject(null); } catch { }
         }
@@ -63,7 +66,7 @@ namespace StorageCore
         {
             if (!IsOpen) return;
             var p = Player.m_localPlayer;
-            if (p == null || p.IsDead() || _vault == null || !Util.GetNView(_vault) || !Util.GetNView(_vault).IsValid() ||
+            if (p == null || p.IsDead() || _vault == null || _nview == null || !_nview.IsValid() ||
                 Vector3.Distance(p.transform.position, _vault.transform.position) > MaxDistance)
             {
                 Close();
