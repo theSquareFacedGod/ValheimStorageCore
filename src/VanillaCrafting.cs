@@ -158,10 +158,18 @@ namespace StorageCore
                 int fromNet;
                 if (ModConfig.UseInventoryFirst.Value) fromNet = Mathf.Max(0, amount - inPlayer);
                 else fromNet = Mathf.Min(amount, net.CountByName(name, quality, worldLevelBased));
-                if (fromNet <= 0) return;
 
-                int removed = net.RemoveByName(name, fromNet, quality, worldLevelBased);
-                Invalidate();
+                int removed = 0;
+                if (fromNet > 0)
+                {
+                    removed = net.RemoveByName(name, fromNet, quality, worldLevelBased);
+                    Invalidate();
+                }
+                if (Safety.Debug)
+                {
+                    string what = Override != null ? "Core craft" : Player.m_localPlayer.InPlaceMode() ? "Build" : "Station craft";
+                    Diagnostics.Log($"[Transfer] {what}: {Util.Localize(name)} x{amount} -> {removed} from chests, {amount - removed} from inventory (had {inPlayer})");
+                }
                 amount -= removed;
             }
             catch (Exception e) { Plugin.Log.LogError(e); }

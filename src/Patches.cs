@@ -43,6 +43,9 @@ namespace StorageCore
             Patch(h, typeof(ZNet), "Awake", postfix: Hm(typeof(VersionCheck), nameof(VersionCheck.ZNet_Awake_Postfix)));
             Patch(h, typeof(Player), "OnSpawned", postfix: Hm(typeof(VersionCheck), nameof(VersionCheck.Player_OnSpawned_Postfix)));
 
+            // Settings summary in the log
+            Patch(h, typeof(Player), "OnSpawned", postfix: Hm(typeof(Diagnostics), nameof(Diagnostics.Player_OnSpawned_Postfix)));
+
             Plugin.Log.LogInfo($"Harmony: {_ok} patches applied, {_failed} failed");
         }
 

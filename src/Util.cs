@@ -74,6 +74,7 @@ namespace StorageCore
         {
             var p = Player.m_localPlayer;
             if (p) p.Message(center ? MessageHud.MessageType.Center : MessageHud.MessageType.TopLeft, msg);
+            Diagnostics.Log("[Message] " + Localize(msg));
         }
 
         public static string ItemName(ItemDrop.ItemData item) => item == null ? "" : Localize(item.m_shared.m_name);

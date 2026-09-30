@@ -226,6 +226,7 @@ namespace StorageCore
             }
             sources.Sort((a, b) => a.Value.m_stack.CompareTo(b.Value.m_stack));
             int removed = 0;
+            var from = new HashSet<Container>();
             using (var batch = new ContainerBatch())
             {
                 foreach (var s in sources)
@@ -234,10 +235,10 @@ namespace StorageCore
                     if (!Util.IsOwner(s.Key)) continue;
                     int n = Mathf.Min(s.Value.m_stack, amount - removed);
                     batch.Touch(s.Key);
-                    if (s.Key.GetInventory().RemoveItem(s.Value, n)) removed += n;
+                    if (s.Key.GetInventory().RemoveItem(s.Value, n)) { removed += n; from.Add(s.Key); }
                 }
             }
-            Safety.Log($"RemoveByName {Util.Localize(name)} x{amount}: removed {removed}");
+            Safety.Log($"RemoveByName {Util.Localize(name)} x{amount}: removed {removed} from {from.Count} chest{(from.Count == 1 ? "" : "s")}");
             return removed;
         }
 
@@ -293,6 +294,7 @@ namespace StorageCore
         public int Deposit(Inventory from, ItemDrop.ItemData item, int amount, ContainerBatch sharedBatch = null)
         {
             if (from == null || item == null || amount <= 0) return 0;
+            if (item.m_equipped) return 0; // never store an item the player is wearing (see DepositAll)
             int remaining = Mathf.Min(amount, item.m_stack);
             var usable = Usable.ToList();
             if (sharedBatch == null) foreach (var c in usable) Util.RefreshContainer(c);
@@ -581,7 +583,12 @@ namespace StorageCore
                 foreach (var it in list)
                 {
                     int want = it.m_stack;
+                    // AlwaysKeepEquipped is off: take the item off first. Removing it from the inventory while it is
+                    // equipped would leave the player wearing it while it also lies in the chest.
+                    bool wasEquipped = it.m_equipped;
+                    if (wasEquipped) player.UnequipItem(it, false);
                     int n = Deposit(inv, it, want, batch);
+                    if (wasEquipped && inv.ContainsItem(it)) player.EquipItem(it, false); // (partly) did not fit: put it back on
                     items += n;
                     if (n > 0) stacks++;
                     leftover += want - n;

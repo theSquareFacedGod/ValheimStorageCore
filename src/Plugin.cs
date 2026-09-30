@@ -203,7 +203,7 @@ namespace StorageCore
             FilterChestKey = cfg.Bind("5 - Keys", "FilterChestKey", KeyCode.L,
                 "Look at a chest and press this to make it only accept the item types currently inside it. Press again to cycle through the category tags (Food, Armor, Smelter ...), then off. Shift + this key removes the filter.");
             DebugLogging = cfg.Bind("7 - Debug", "LogEveryTransfer", false,
-                "Write every take/store/craft with before/after item counts to the BepInEx log. Useful for multiplayer testing.");
+                "Write every take/store/craft with before/after item counts to the BepInEx log, plus the results of window actions, where building and crafting materials came from and chest claims in multiplayer. Useful for testing and bug reports.");
 
             ExcludeChestKey = cfg.Bind("5 - Keys", "ExcludeChestKey", KeyCode.K,
                 "Look at a chest and press this to exclude it from (or re-include it in) nearby Storage Cores.");

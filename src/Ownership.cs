@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace StorageCore
@@ -63,8 +64,16 @@ namespace StorageCore
             foreach (var c in chests) if (c != null && seen.Add(c)) list.Add(c);
             float wait = Mathf.Max(0.25f, ModConfig.OwnershipTimeout.Value) * 2f + 0.5f;
             SetHold(list, wait); // our own chests are not handed away while we wait for the others
+            int asked = Safety.Debug ? list.Count(c => !Util.IsOwner(c)) : 0;
+            float started = Time.realtimeSinceStartup;
             Acquire(list, () =>
             {
+                if (Safety.Debug)
+                {
+                    int busy = list.Count(c => c == null || !Util.IsOwner(c) || c.IsInUse());
+                    Diagnostics.Log($"[Ownership] Claim {list.Count} chest{(list.Count == 1 ? "" : "s")} ({asked} asked from other players): " +
+                                    $"{list.Count - busy} ready, {busy} busy, {Time.realtimeSinceStartup - started:0.00} s");
+                }
                 SetHold(list, wait);
                 try { onReady?.Invoke(); }
                 catch (Exception e) { Plugin.Log.LogError(e); }
@@ -173,6 +182,7 @@ namespace StorageCore
             else
             {
                 DeniedAt[c] = Time.time;
+                if (c != null) Diagnostics.Log($"[Ownership] Chest at {c.transform.position:F0} was refused or did not answer (in use by someone else)");
             }
 
             for (int i = Batches.Count - 1; i >= 0; i--)

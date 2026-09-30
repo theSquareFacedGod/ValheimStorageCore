@@ -110,6 +110,13 @@ namespace StorageCore
             _root.SetActive(true);
             ApplyScale();
             RebuildNetwork();
+            if (Safety.Debug)
+            {
+                var stations = CoreCrafting.StationsNear(core.transform.position).Values
+                    .Select(s => $"{Util.Localize(s.m_name)} {s.GetLevel()}").OrderBy(s => s).ToArray();
+                Diagnostics.Log($"[Core] Opened: {_net.All.Count} chests in {ConfigSync.CoreRadius:0} m ({_net.BusyCount} open by others), " +
+                                $"stations: {(stations.Length > 0 ? string.Join(", ", stations) : "none")}");
+            }
             SetStatus(_net.All.Count == 0 ? "No chests in range. Build some chests near the core." : "", 4f);
             SelectTab(_tab);
             UpdateSwatches();
@@ -689,6 +696,7 @@ namespace StorageCore
         {
             _status = s;
             _statusUntil = Time.time + seconds;
+            Diagnostics.Log("[Core] " + s);
         }
 
         private static void UpdateFooter()

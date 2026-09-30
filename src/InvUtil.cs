@@ -60,11 +60,15 @@ namespace StorageCore
             return false;
         }
 
-        /// <summary>Would vanilla merge these two items into one stack?</summary>
+        /// <summary>
+        /// Can these two items share one stack? Like vanilla, plus the same style (variant): the safety check counts
+        /// items by style, so merging two styles into one stack would look like missing items and be "given back".
+        /// </summary>
         private static bool Mergeable(ItemDrop.ItemData stack, ItemDrop.ItemData item)
         {
             return stack.m_shared.m_name == item.m_shared.m_name &&
                    stack.m_quality == item.m_quality &&
+                   stack.m_variant == item.m_variant &&
                    stack.m_worldLevel == item.m_worldLevel;
         }
 

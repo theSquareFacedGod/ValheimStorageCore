@@ -19,6 +19,8 @@ namespace StorageCore
         private static bool _repairNeedsStation;
         private static string _buildCost;
 
+        /// <summary>True once the server's settings arrived (the server runs the mod).</summary>
+        public static bool FromServer => _fromServer;
         public static float CoreRadius => _fromServer ? _radius : ModConfig.CoreRadius.Value;
         public static bool OnlyPlayerBuilt => _fromServer ? _onlyPlayerBuilt : ModConfig.OnlyPlayerBuilt.Value;
         public static bool BuildingUsesNetwork => _fromServer ? _building : ModConfig.BuildingUsesNetwork.Value;
@@ -84,7 +86,9 @@ namespace StorageCore
                 _fromServer = true;
                 CorePiece.ApplyBuildCost(BuildCost);
                 CorePiece.ApplyRadius(_radius);
-                Plugin.Log.LogInfo($"Using server settings: radius {_radius} m, build cost {BuildCost}");
+                Plugin.Log.LogInfo($"Using server settings (server has {modVersion ?? "1.1.1 or older"}): radius {_radius} m, build cost {BuildCost}, " +
+                                   $"stations use chests {(_vanilla ? "yes" : "no")}, building uses chests {(_building ? "yes" : "no")}, " +
+                                   $"only player-built chests {(_onlyPlayerBuilt ? "yes" : "no")}, repair needs station {(_repairNeedsStation ? "yes" : "no")}");
                 VersionCheck.Compare(sender, modVersion);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Bad config package from server: {e.Message}"); }

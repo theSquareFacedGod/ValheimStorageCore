@@ -93,7 +93,8 @@ Build a **Storage Core** and every chest you can access nearby becomes one big, 
 - **Safety check**: every take, store, tidy, refill, craft and upgrade compares item counts before and after and corrects
   any difference (logged). This includes crafts at normal stations that use chest materials, and "one of these"
   recipes like raw fish (checked by fish type and level). Items given back go into your inventory, or into a chest
-  with room when it is full. Set `LogEveryTransfer = true` to log every transfer while testing.
+  with room when it is full. Set `LogEveryTransfer = true` to log every transfer and action while testing
+  (handy for bug reports).
 - **Light on the network**: each chest is saved once per action, not once per stack change.
 - **Multiplayer safe**: a chest only changes when your client owns it, exactly like vanilla does when you open a chest.
   Opening the core window locks nothing: everyone sees the chests live, several players can use the same core, and

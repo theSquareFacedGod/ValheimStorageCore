@@ -5,6 +5,12 @@
   Everyone needs the same version.
 - On a server with its own core radius, the build menu text and the range circle of the core now show the server's
   radius.
+- Fixed: with `AlwaysKeepEquipped` off, **Deposit all** stored equipped items while you kept wearing them. They are now
+  taken off first (and put back on if they do not fit).
+- Fixed: stackable items with different styles (only from other mods) are no longer merged into one stack, which could
+  make the safety check give items back that were not missing.
+- Better logs for bug reports: a short settings summary when you spawn. With `LogEveryTransfer` on also the results of
+  window actions, where building and crafting materials came from, and chest claims in multiplayer.
 - The description of the `FilterChestKey` setting now explains the category tags.
 
 ## 1.1.1
