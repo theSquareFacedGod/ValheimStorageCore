@@ -246,7 +246,8 @@ sender. Older clients read the fields they know and ignore the rest.
 1. Rebuild 1.1.2 (`build-quick.bat`), quick start check, upload `dist\StorageCore-1.1.2.zip` to Thunderstore.
 2. When possible: multiplayer test with 1.1.2 on both clients (and one client on 1.1.1 to see the warning), with
    `LogEveryTransfer = true` – the `[Ownership]` lines show claims between the players.
-3. Pick the scope of the next feature release from §6 and plan it (talk first, then implement).
+3. Next feature release: **Rune Vaults** – upgradeable, network-only storage blocks in the obelisk style, decided with
+   the user on 2026-09-30. Full spec: `docs/vaults.md` (plan each phase with the user first).
 
 ## 8. Asset status
 | Asset | Status |

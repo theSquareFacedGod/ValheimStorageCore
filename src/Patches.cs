@@ -19,6 +19,11 @@ namespace StorageCore
         {
             // Piece + prefab registration
             Patch(h, typeof(ZNetScene), "Awake", prefix: Hm(typeof(CorePiece), nameof(CorePiece.ZNetScene_Awake_Prefix)));
+            Patch(h, typeof(ZNetScene), "Awake", prefix: Hm(typeof(VaultPiece), nameof(VaultPiece.ZNetScene_Awake_Prefix)));
+
+            // Rune Vaults: network-only (E opens the vault panel), removable only when empty
+            Patch(h, typeof(Container), "Interact", prefix: Hm(typeof(Vault), nameof(Vault.Container_Interact_Prefix)));
+            Patch(h, typeof(Container), "CanBeRemoved", postfix: Hm(typeof(Vault), nameof(Vault.Container_CanBeRemoved_Postfix)));
 
             // Tracking of containers / stations
             Patch(h, typeof(Container), "Awake", postfix: Hm(typeof(Registry), nameof(Registry.Container_Awake_Postfix)));

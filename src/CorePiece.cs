@@ -56,7 +56,7 @@ namespace StorageCore
             }
         }
 
-        private static GameObject Find(List<GameObject> prefabs, string name)
+        internal static GameObject Find(List<GameObject> prefabs, string name)
         {
             for (int i = 0; i < prefabs.Count; i++)
                 if (prefabs[i] != null && prefabs[i].name == name) return prefabs[i];
@@ -160,7 +160,7 @@ namespace StorageCore
             catch (Exception e) { Plugin.Log.LogWarning($"Could not set the Storage Core build cost: {e.Message}"); }
         }
 
-        private static Piece.Requirement[] ParseRecipe(List<GameObject> prefabs, string recipe)
+        internal static Piece.Requirement[] ParseRecipe(List<GameObject> prefabs, string recipe)
         {
             var list = new List<Piece.Requirement>();
             foreach (var part in (recipe ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))

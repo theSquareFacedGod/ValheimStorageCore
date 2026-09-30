@@ -69,3 +69,5 @@ connects all accessible chests in range, and the core window searches, takes, de
 - License (`LICENSE.md`): custom, no reuploads, immediate fixed forks allowed if the mod breaks.
 
 Details, history, open bugs and next steps: see `docs/design.md`.
+Next planned feature – **Rune Vaults** (upgradeable storage blocks): spec in `docs/vaults.md`, concept art prompts in
+`docs/vault-concept-art.md`.

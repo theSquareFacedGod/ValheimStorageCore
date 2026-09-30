@@ -8,7 +8,7 @@ namespace StorageCore
     /// so the mod needs no asset bundle. About 2.6 m tall with a 1.2 m square footprint; the roots
     /// dip into the ground right away and have no collision, so they never block other pieces.
     /// </summary>
-    internal static class ObeliskBuilder
+    internal static partial class ObeliskBuilder
     {
         // Dimensions in meters (from the front-view board, scaled to ~2.6 m).
         private const float PlinthSize = 1.2f, PlinthH = 0.18f;

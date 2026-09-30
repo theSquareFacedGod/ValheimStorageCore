@@ -14,7 +14,7 @@ namespace StorageCore
         public const string ModGuid = "valheim.storagecore";
         public const string ConfigFileName = "StorageCore.cfg";
         public const string ModName = "Storage Core";
-        public const string ModVersion = "1.1.2";
+        public const string ModVersion = "1.2.0";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -60,6 +60,7 @@ namespace StorageCore
                 Ownership.Update();
                 Locator.Update();
                 StorageUI.Tick();
+                VaultPanel.Tick();
                 Hotkeys.Update();
                 VanillaCrafting.Update();
             }
@@ -73,6 +74,7 @@ namespace StorageCore
         {
             try { Harmony?.UnpatchSelf(); } catch { }
             StorageUI.DestroyUI();
+            VaultPanel.DestroyUI();
         }
     }
 
@@ -110,6 +112,8 @@ namespace StorageCore
         public static ConfigEntry<bool> ObeliskLight;
         public static ConfigEntry<float> ObeliskStoneBrightness;
         public static ConfigEntry<bool> ObeliskAura;
+        public static ConfigEntry<bool> ShowVault;
+        public static ConfigEntry<string> VaultBuildCost;
 
         // Keys
         public static ConfigEntry<KeyCode> ExcludeChestKey;
@@ -189,6 +193,11 @@ namespace StorageCore
                     new AcceptableValueRange<float>(0.3f, 1.5f)));
             ObeliskAura = cfg.Bind("4 - Piece", "ObeliskAura", true,
                 "The obelisk's crystal has the ward stone's glow and sparks, in the crystal colour. Restart required.");
+
+            ShowVault = cfg.Bind("4 - Piece", "BuildMenuVault", true,
+                "Show the Rune Vault (stone storage block for the Storage Core) in the hammer menu. Restart required.");
+            VaultBuildCost = cfg.Bind("4 - Piece", "VaultBuildCost", "Wood:10,Stone:10",
+                "Build cost of the Rune Vault, as PrefabName:Amount pairs separated by commas. Needs a workbench. Synced from the server.");
 
             UIScale = cfg.Bind("6 - UI", "UIScale", 1f,
                 new ConfigDescription("Size of the Storage Core window (also adjustable with the - / + buttons in the window). Only affects you.",

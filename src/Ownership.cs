@@ -239,6 +239,14 @@ namespace StorageCore
         {
             try
             {
+                // Rune Vaults are used through the Storage Core only: never open, stack into or take all from one
+                // through Valheim's chest window (from any client).
+                if (Vault.Is(container))
+                {
+                    var vnview = Util.GetNView(container);
+                    if (vnview != null && vnview.IsOwner()) vnview.InvokeRPC((long)args[0], response, false);
+                    return false;
+                }
                 if (!IsHeld(container)) return true;
                 long uid = (long)args[0];
                 if (uid == ZNet.GetUID()) return true;

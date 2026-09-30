@@ -41,6 +41,7 @@ namespace StorageCore
             try
             {
                 if (__instance == null || string.IsNullOrEmpty(__result)) return;
+                if (Vault.Is(__instance)) __result = Vault.HoverText(__instance);
                 if (!StorageNetwork.IsEligibleType(__instance)) return;
                 if (!IsInAnyCoreRange(__instance.transform.position)) return;
 

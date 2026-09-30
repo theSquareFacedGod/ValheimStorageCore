@@ -32,7 +32,10 @@ namespace StorageCore
     {
         public static bool Bypass;
 
-        public static bool Blocked => !Bypass && (StorageUI.IsOpen || Time.frameCount <= StorageUI.ClosedFrame + 1);
+        /// <summary>True while one of the mod's windows (core window, vault panel) is open.</summary>
+        public static bool AnyOpen => StorageUI.IsOpen || VaultPanel.IsOpen;
+
+        public static bool Blocked => !Bypass && (AnyOpen || Time.frameCount <= Mathf.Max(StorageUI.ClosedFrame, VaultPanel.ClosedFrame) + 1);
 
         private static readonly string[] BoolMethods =
         {
@@ -84,18 +87,18 @@ namespace StorageCore
 
         public static void FalsePostfix(ref bool __result)
         {
-            if (StorageUI.IsOpen) __result = false;
+            if (AnyOpen) __result = false;
         }
 
         /// <summary>Hides the "looking at ..." hover text while the window is open.</summary>
         public static void NullHoverPostfix(ref GameObject __result)
         {
-            if (StorageUI.IsOpen) __result = null;
+            if (AnyOpen) __result = null;
         }
 
         public static void TruePostfix(ref bool __result)
         {
-            if (StorageUI.IsOpen) __result = true;
+            if (AnyOpen) __result = true;
         }
 
         /// <summary>
@@ -104,7 +107,7 @@ namespace StorageCore
         /// </summary>
         public static bool CursorPrefix()
         {
-            if (!StorageUI.IsOpen) return true;
+            if (!AnyOpen) return true;
             ZCursor.LockState = CursorLockMode.None;
             ZCursor.Show();
             return false;
@@ -115,7 +118,7 @@ namespace StorageCore
     {
         public static void Update()
         {
-            if (StorageUI.IsOpen) return;
+            if (InputBlock.AnyOpen) return;
             var player = Player.m_localPlayer;
             if (player == null) return;
             bool exclude = KeyInput.GetKeyDown(ModConfig.ExcludeChestKey.Value);

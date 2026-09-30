@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (in development, not released)
+- New piece: **Rune Vault**, a 1 m stone storage block for the Storage Core (16 slots). It is filled and emptied
+  through the core; E on a vault shows its info and a "Drop all items" button. It can only be removed when empty, and
+  a destroyed vault leaves its items in crates. Build cost `VaultBuildCost` (synced from the server).
+
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.
   Everyone needs the same version.

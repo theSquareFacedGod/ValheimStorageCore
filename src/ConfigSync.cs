@@ -18,6 +18,7 @@ namespace StorageCore
         private static bool _vanilla;
         private static bool _repairNeedsStation;
         private static string _buildCost;
+        private static string _vaultCost;
 
         /// <summary>True once the server's settings arrived (the server runs the mod).</summary>
         public static bool FromServer => _fromServer;
@@ -28,11 +29,14 @@ namespace StorageCore
         public static bool RepairNeedsStation => _fromServer ? _repairNeedsStation : ModConfig.RepairNeedsStation.Value;
         /// <summary>Build cost of the Storage Core: the server's value when it has the mod, so nobody can build it cheaper.</summary>
         public static string BuildCost => _fromServer && !string.IsNullOrEmpty(_buildCost) ? _buildCost : ModConfig.BuildCost.Value;
+        /// <summary>Build cost of the Rune Vault: the server's value when it has the mod (1.2.0+).</summary>
+        public static string VaultBuildCost => _fromServer && !string.IsNullOrEmpty(_vaultCost) ? _vaultCost : ModConfig.VaultBuildCost.Value;
 
         public static void ZNet_Awake_Postfix()
         {
             _fromServer = false;
             _buildCost = null;
+            _vaultCost = null;
             try
             {
                 if (ZRoutedRpc.instance == null) return;
@@ -56,7 +60,7 @@ namespace StorageCore
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             var pkg = new ZPackage();
-            pkg.Write(4); // package version; older clients read the fields they know and ignore the rest
+            pkg.Write(5); // package version; older clients read the fields they know and ignore the rest
             pkg.Write(ModConfig.CoreRadius.Value);
             pkg.Write(ModConfig.OnlyPlayerBuilt.Value);
             pkg.Write(ModConfig.BuildingUsesNetwork.Value);
@@ -64,6 +68,7 @@ namespace StorageCore
             pkg.Write(ModConfig.RepairNeedsStation.Value);
             pkg.Write(ModConfig.BuildCost.Value ?? "");
             pkg.Write(Plugin.ModVersion);
+            pkg.Write(ModConfig.VaultBuildCost.Value ?? ""); // v5
             ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcConfig, pkg);
         }
 
@@ -83,10 +88,12 @@ namespace StorageCore
                 _repairNeedsStation = version >= 2 ? pkg.ReadBool() : ModConfig.RepairNeedsStation.Value;
                 _buildCost = version >= 3 ? pkg.ReadString() : null;
                 string modVersion = version >= 4 ? pkg.ReadString() : null; // null: the server runs 1.1.1 or older
+                _vaultCost = version >= 5 ? pkg.ReadString() : null;
                 _fromServer = true;
                 CorePiece.ApplyBuildCost(BuildCost);
+                VaultPiece.ApplyBuildCost(VaultBuildCost);
                 CorePiece.ApplyRadius(_radius);
-                Plugin.Log.LogInfo($"Using server settings (server has {modVersion ?? "1.1.1 or older"}): radius {_radius} m, build cost {BuildCost}, " +
+                Plugin.Log.LogInfo($"Using server settings (server has {modVersion ?? "1.1.1 or older"}): radius {_radius} m, build cost {BuildCost}, vault cost {VaultBuildCost}, " +
                                    $"stations use chests {(_vanilla ? "yes" : "no")}, building uses chests {(_building ? "yes" : "no")}, " +
                                    $"only player-built chests {(_onlyPlayerBuilt ? "yes" : "no")}, repair needs station {(_repairNeedsStation ? "yes" : "no")}");
                 VersionCheck.Compare(sender, modVersion);
