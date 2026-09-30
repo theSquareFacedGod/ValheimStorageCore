@@ -108,6 +108,8 @@ namespace StorageCore
                 wnt.m_nonSolidRenderers?.Clear();
                 // Keeps the chest's wood support rules on purpose: a "stone" piece would break on wooden floors.
                 wnt.m_health = Mathf.Max(wnt.m_health, 1000f);
+                // Chests do not carry anything (Valheim refuses to place pieces on them); vaults must stack.
+                wnt.m_supports = true;
             }
             foreach (var lod in go.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
             var children = new List<Transform>();
