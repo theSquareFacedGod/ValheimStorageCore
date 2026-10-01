@@ -13,3 +13,6 @@ build.log
 /baked_stone_n.png
 /material_dump.txt
 /obelisk_debug.txt
+
+# test logs from other players (contain Steam names) - never commit
+logs/
