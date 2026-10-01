@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.0 (in development, not released)
+**Rune Vaults** – stone storage blocks for the Storage Core
 - New piece: **Rune Vault**, a 1 m stone storage block for the Storage Core (16 slots). It is filled and emptied
   through the core; E on a vault shows its info and a "Drop all items" button. It can only be removed when empty, and
   a destroyed vault leaves its items in crates. Build cost `VaultBuildCost` (synced from the server).
@@ -10,27 +11,26 @@
   vault gives back the build cost and everything paid for upgrades. Tier table `VaultTiers` (synced from the server).
   Each tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
   Vaults snap side by side and on top of each other.
-- Multiplayer: while building or crafting at a station near a core, the mod now takes over only the chests that hold
-  materials for the selected piece or recipe (before: every chest near the core, every 3 seconds). Players building
-  at the same core no longer pass all chests back and forth.
-- Stackable items of different styles (only from other mods) are now always stored in separate stacks.
+- Vault runes glow in the colour of the nearest core and brighter the fuller the vault is.
 - **Vaults tab** in the core window: all vaults in range with tier, fill, filter and the next upgrade's materials,
   Upgrade button per vault, click = the vault glows.
 - **Vaults first** when storing (config `VaultsFirst`, on by default), and a **Move into vaults** button that empties
   your normal chests into vaults (following your filters) and makes the emptied chests glow.
-- Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and
-  quality level separately (before it could be too many or too few).
-- Vault runes glow in the colour of the nearest core and brighter the fuller the vault is.
 
-## 1.1.2
+**Other changes and fixes**
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.
   Everyone needs the same version.
-- On a server with its own core radius, the build menu text and the range circle of the core now show the server's
-  radius.
+- Multiplayer: while building or crafting at a station near a core, the mod now takes over only the chests that hold
+  materials for the selected piece or recipe (before: every chest near the core, every 3 seconds). Players building
+  at the same core no longer pass all chests back and forth.
 - Fixed: with `AlwaysKeepEquipped` off, **Deposit all** stored equipped items while you kept wearing them. They are now
   taken off first (and put back on if they do not fit).
-- Fixed: stackable items with different styles (only from other mods) are no longer merged into one stack, which could
-  make the safety check give items back that were not missing.
+- Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and
+  quality level separately (before it could be too many or too few).
+- Fixed: stackable items with different styles (only from other mods) are now always stored in separate stacks; before,
+  the safety check could give back items that were not missing.
+- On a server with its own core radius, the build menu text and the range circle of the core now show the server's
+  radius.
 - Better logs for bug reports: a short settings summary when you spawn. With `LogEveryTransfer` on also the results of
   window actions, where building and crafting materials came from, and chest claims in multiplayer.
 - The description of the `FilterChestKey` setting now explains the category tags.

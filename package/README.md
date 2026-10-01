@@ -154,7 +154,7 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
 
 ## Multiplayer
 
-Every player needs the mod, all on the same version (from 1.1.2 on, the mod warns when versions differ). Players on an
+Every player needs the mod, all on the same version (from 1.2.0 on, the mod warns when versions differ). Players on an
 older version cannot see Rune Vaults. Installing it on a dedicated server is recommended: then these server settings
 are used by everyone: core radius, build costs of the core and the vault, the vault tier table, only player-built
 chests, whether stations and building use chest materials, and whether Repair all needs a station.
