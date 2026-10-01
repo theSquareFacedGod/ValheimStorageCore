@@ -1,6 +1,6 @@
 # Self-test plan – `storagecore_selftest` (not implemented yet)
 
-**Status: plan only, agreed in principle 2026-10-01, implement after the manual test (`docs/testplan.md`) passed.**
+**Status (2026-10-01): implemented in `src/SelfTest.cs` (vault steps S1–S12, version A), compiles, not run in game yet. World name must contain "test" (decided), all steps run even after a FAIL (decided). Stops early only if S1 or S2 fail.**
 
 ## Goal
 One console command that runs the Rune Vault checks by itself in a test world and writes `[SelfTest] ... PASS/FAIL`
@@ -11,7 +11,7 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 - Runs only in single player (`ZNet.instance.IsServer()` and no connected peers) **and** with `devcommands` on
   (registered as a cheat command). Refuses otherwise with a message.
 - Asks for confirmation: first call prints what it will do, `storagecore_selftest run` starts it.
-  *(Open question: also refuse unless the world name contains "test"?)*
+  Also refuses unless the world name contains "test", and if a Storage Core covers the spot (its chests would take part).
 - Builds only its own objects at a free spot 4 m in front of the player (on the ground via
   `ZoneSystem.GetGroundHeight`, so `WearNTear` support does not destroy them). Refuses if any player-built container is
   within the core radius of that spot (other chests would take part in deposits and make counts unpredictable).

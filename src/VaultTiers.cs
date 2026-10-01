@@ -39,12 +39,15 @@ namespace StorageCore
         private static string _parsedFrom;
         private static List<Tier> _tiers = new List<Tier>();
 
+        /// <summary>Only set by the self-test (storagecore_selftest): a tier table used instead of the setting, never saved.</summary>
+        internal static string TestTableOverride;
+
         /// <summary>All tiers, index 0 = tier 1. Parsed from the (server's) VaultTiers setting.</summary>
         public static List<Tier> All
         {
             get
             {
-                string raw = ConfigSync.VaultTiers;
+                string raw = TestTableOverride ?? ConfigSync.VaultTiers;
                 if (raw != _parsedFrom)
                 {
                     _parsedFrom = raw;
@@ -136,13 +139,13 @@ namespace StorageCore
         /// ever loads at the wrong size. Always logged as a warning: a grid smaller than the stored rows (capacity lost,
         /// items are safe) and items outside the grid (beside it, Valheim drops them on the next load).
         /// </summary>
-        public static void CheckState(Container c)
+        public static bool CheckState(Container c)
         {
             try
             {
                 var zdo = Util.GetZDO(c);
                 var inv = c != null ? c.GetInventory() : null;
-                if (zdo == null || inv == null) return;
+                if (zdo == null || inv == null) return false;
                 int tier = Vault.Tier(c);
                 int stored = zdo.GetInt(RowsKey, 0);
                 int tableRows = Get(Mathf.Min(tier, MaxTier))?.Rows ?? VaultPiece.Tier1Rows;
@@ -160,12 +163,20 @@ namespace StorageCore
                 Diagnostics.Log($"[Vault] {where}: tier {tier}, grid {w}x{h} ({w * h} slots), stored rows {(stored > 0 ? stored.ToString() : "none")}, " +
                                 $"table rows {tableRows} ({(ConfigSync.FromServer ? "server" : "local")} table), {stacks} stacks / {total} items, " +
                                 $"last used row {lastRow}, owner {(Util.IsOwner(c) ? "yes" : "no")}");
+                bool ok = true;
                 if (stored > 0 && h < Mathf.Min(stored, MaxRows))
+                {
+                    ok = false;
                     Plugin.Log.LogWarning($"[Safety] {where}: grid has {h} rows but the vault was upgraded to {stored} rows");
+                }
                 if (outside > 0)
+                {
+                    ok = false;
                     Plugin.Log.LogWarning($"[Safety] {where}: {outside} item stack(s) lie outside its {w}x{h} grid");
+                }
+                return ok;
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Plugin.Log.LogDebug(e); return false; }
         }
 
         // ------------------------------------------------------------------ costs
