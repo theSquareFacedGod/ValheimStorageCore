@@ -183,10 +183,11 @@ namespace StorageCore
             Result("S2", s2, vinv != null ? $"tier {Vault.Tier(vault)}, grid {vinv.GetWidth()}x{vinv.GetHeight()}, stored rows {zdo?.GetInt(VaultTiers.RowsKey, 0)}" : "vault has no inventory");
             if (!s2) yield break;
 
-            // S3 fill all 16 slots
+            // S3 fill all 16 slots. Full stacks only: Inventory.AddItem(item, slot) first tops up any non-full stack of
+            // the same item anywhere in the chest, so half stacks would merge instead of filling the slots.
             for (int y = 0; y < 2; y++)
                 for (int x = 0; x < 8; x++)
-                    vinv.AddItem(Make(x % 2 == 0 ? "Stone" : "Wood", 10 + x + y * 8), new Vector2i(x, y));
+                    vinv.AddItem(Make(x % 2 == 0 ? "Stone" : "Wood", int.MaxValue), new Vector2i(x, y));
             var slots = Slots(vinv);
             Result("S3", slots.Count == 16 && vinv.GetEmptySlots() == 0, $"{slots.Count} stacks, {vinv.GetEmptySlots()} empty slots");
 
@@ -199,7 +200,7 @@ namespace StorageCore
             // S6 fill the new rows and save
             for (int y = 2; y < 4; y++)
                 for (int x = 0; x < 8; x++)
-                    vinv.AddItem(Make("Wood", 1 + x + y), new Vector2i(x, y));
+                    vinv.AddItem(Make(x % 2 == 0 ? "Wood" : "Stone", int.MaxValue), new Vector2i(x, y)); // full stacks, see S3
             Util.ContainerSave?.Invoke(vault, null);
             slots = Slots(vinv);
             var bytes = zdo.GetByteArray(ZDOVars.s_items);

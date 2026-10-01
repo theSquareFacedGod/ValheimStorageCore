@@ -37,7 +37,7 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 | S11 | No-cost upgrade (`NoCostCheat` on for one upgrade on a second vault) | tier goes up, nothing removed, paid string unchanged, removal refunds only the build cost |
 | S12 | Cleanup + player inventory snapshot | all test objects gone, player inventory identical to the start |
 
-End: `[SelfTest] 12/12 passed`, plus an on-screen message with the result.
+End: `[SelfTest] 13/13 passed` (S11b = removal of the no-cost vault), plus an on-screen message with the result.
 
 ## Code changes needed
 - `SelfTest.cs` (new): command registration, the steps as a coroutine on the plugin (`StartCoroutine`, waits a few

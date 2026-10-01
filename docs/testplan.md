@@ -25,7 +25,7 @@ Just follow the boxes. When done, tell Claude **"test done"** – Claude reads t
    ```
    then press **F5** again to close the console.
 4. Watch: a vault and a forge appear in front of you, change, and disappear again (a few seconds).
-5. A message in the middle of the screen says **"Storage Core self-test: 12/12 passed"**
+5. A message in the middle of the screen says **"Storage Core self-test: 13/13 passed"**
    (or how many failed).
 6. Quit the game. Say **"test done"**.
 
