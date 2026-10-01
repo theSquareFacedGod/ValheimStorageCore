@@ -181,6 +181,15 @@ black metal, marble + eitr glow, flametal + glow), carved runes; user: all 7 tie
 support material kept (wood), build-menu icon drawn in code, version 1.2.0 (dev). A vault is unlocked right after
 spawning (Valheim otherwise only checks for new pieces when the inventory changes).
 
+Later on 2026-10-01 (branch `ccr-6407e357-75g2a1` = `vaults` + 2 commits, **not compiled or tested yet**; a syntax check
+without the game DLLs passed): row count stored on the vault (`StorageCore_VaultRows`, see section 3), unlock check once
+per loaded character with an honest log line, `[Vault]` state line per vault (LogEveryTransfer) and `[Safety]` warnings
+for a grid smaller than the stored rows / items outside the grid. Test steps: `docs/testplan.md`.
+Still to check in `decompiled/`: (1) does `Inventory.Load`/`AddItem(item, amount, x, y)` drop items outside the grid,
+(2) does `Inventory.SetHeight` call `Changed()` and does `Container.OnContainerChanged` save without an owner check (if
+both: growing a grid in the `Container.Load` prefix could save stale contents), (3) does `Container.Load` skip an
+unchanged data revision, (4) does `Player.UpdateKnownRecipesList` only look at hammers in the inventory.
+
 1. **Vault piece, tier 1**: prefab, model v1, network-only interact + vault panel (info, Drop all), hover text,
    not-removable-while-full, loot crates on destruction, snap points. Test: build, fill via core, drop all, remove.
 2. **Tiers + in-place upgrade**: tier table (config + `ConfigSync` v5), Awake/Load resize patches, hover-key upgrade,
