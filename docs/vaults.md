@@ -32,7 +32,7 @@ is removed, special cases for gear. Vaults stay normal Valheim containers.
 - Rows = ZDO int **`StorageCore_VaultRows`**, written at every upgrade (missing = use the table). The grid is
   `max(stored rows, table rows of the tier)`: the table can differ between clients (the server's table only arrives
   after spawning, a server without the mod syncs nothing, admins can edit it), and a grid loaded smaller than saved
-  would lose the items in the missing rows on the next save. Rows and items travel in the same ZDO, so every client
+  would lose its empty rows (capacity) – items are never lost that way (checked 2026-10-01, see section 11). Rows and items travel in the same ZDO, so every client
   sizes the vault correctly before any setting is read.
 - **In-place upgrade = only the ZDO tier and the grid height change.** Items keep their slots; nothing moves.
 - **Never shrink.** A tier's size may never go down (config validation: rows must not decrease from tier to tier;
@@ -185,10 +185,17 @@ Later on 2026-10-01 (branch `ccr-6407e357-75g2a1` = `vaults` + 2 commits, **not 
 without the game DLLs passed): row count stored on the vault (`StorageCore_VaultRows`, see section 3), unlock check once
 per loaded character with an honest log line, `[Vault]` state line per vault (LogEveryTransfer) and `[Safety]` warnings
 for a grid smaller than the stored rows / items outside the grid. Test steps: `docs/testplan.md`.
-Still to check in `decompiled/`: (1) does `Inventory.Load`/`AddItem(item, amount, x, y)` drop items outside the grid,
-(2) does `Inventory.SetHeight` call `Changed()` and does `Container.OnContainerChanged` save without an owner check (if
-both: growing a grid in the `Container.Load` prefix could save stale contents), (3) does `Container.Load` skip an
-unchanged data revision, (4) does `Player.UpdateKnownRecipesList` only look at hammers in the inventory.
+Compiled against the game DLLs without errors and tested 2026-10-01: T3 (smaller table → the vault kept 8x4 and all
+703 items, no `[Safety]` line) passed; T4 refunded only tier 2 because tier 3 had been upgraded with `nocost` (intended).
+Checked in `decompiled/` (2026-10-01):
+(1) `Inventory.Load` adds with `skipValidPositionCheck = true`, which only skips the **height** check: items below the
+grid are kept, items with `x >= width` or a negative position are dropped. `Container.Load` then calls `UpdateRows()`,
+which grows the grid to the lowest used row – a too-small table costs empty rows, never items (the width must stay 8).
+(2) `Inventory.SetHeight` only sets `m_height` (no `Changed()`), and `Container.OnContainerChanged` saves only
+`if (!m_loading && IsOwner())` – growing the grid in the `Container.Load` prefix cannot save stale contents.
+(3) `Container.Load` returns early when `DataRevision == m_lastRevision` (and while the chest is open).
+(4) `Player.UpdateKnownRecipesList` only reads the piece tables of items in the player's **inventory**
+(`Inventory.GetAllPieceTables`): without a hammer in the inventory the vault is not unlocked.
 
 1. **Vault piece, tier 1**: prefab, model v1, network-only interact + vault panel (info, Drop all), hover text,
    not-removable-while-full, loot crates on destruction, snap points. Test: build, fill via core, drop all, remove.

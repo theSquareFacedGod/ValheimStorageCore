@@ -31,13 +31,13 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 | S5 | Upgrade again (tier 3) | tier 3, grid 8x4, stored rows 4, paid string has both entries |
 | S6 | Fill the new rows (rows 3 and 4), save the container (`Util.ContainerSave`) | 32 stacks, ZDO items string written |
 | S7 | Simulated login with a smaller table: table override `16=...; 16=...`, then build a fresh `Inventory` with `RowsFor(vault)` rows and `Load` the vault's ZDO items into it (exactly what `Container.Load` does on another client) | rows = 4 (stored rows win), every item back, same slots |
-| S8 | Same as S7 but with the table rows only (ignoring the stored rows) – **informational, not PASS/FAIL** | tells whether Valheim's `Inventory.Load` drops items outside the grid (answers open question 1 for good) |
+| S8 | Same as S7 but with the table rows only (ignoring the stored rows) | every item back in the same slots, grid grown to the lowest used row (decompiled: `Inventory.Load` keeps items below the grid, `UpdateRows` grows it) |
 | S9 | `Vault.DropAll` | vault empty, crate contents = everything that was in it |
-| S10 | Removal like the hammer does it: `Piece.DropResources()` then `ZNetScene.Destroy` | ground drops near the vault = build cost + both upgrade costs, nothing more |
+| S10 | Removal like the hammer does it: `WearNTear.Remove()` (single player = owner, so `RPC_Remove` → `Destroy(null, blockDrop: false)` → `Piece.DropResources` run at once) | ground drops near the vault = build cost + both upgrade costs, nothing more |
 | S11 | No-cost upgrade (`NoCostCheat` on for one upgrade on a second vault) | tier goes up, nothing removed, paid string unchanged, removal refunds only the build cost |
 | S12 | Cleanup + player inventory snapshot | all test objects gone, player inventory identical to the start |
 
-End: `[SelfTest] 11/11 passed` (S8 not counted), plus an on-screen message with the result.
+End: `[SelfTest] 12/12 passed`, plus an on-screen message with the result.
 
 ## Code changes needed
 - `SelfTest.cs` (new): command registration, the steps as a coroutine on the plugin (`StartCoroutine`, waits a few
@@ -47,11 +47,14 @@ End: `[SelfTest] 11/11 passed` (S8 not counted), plus an on-screen message with 
 - `VaultTiers.CheckState`: return whether everything was fine (today it only logs), so S2–S7 can assert it.
 - No change to normal gameplay code paths; the command does nothing unless typed.
 
-## To verify in `decompiled/` before writing it
-- How a mod registers a console command in Valheim 1.0.16: `Terminal.ConsoleCommand` constructor (name, help,
-  delegate, isCheat …) and when it is safe to create it (e.g. a postfix of `Terminal.InitTerminal`).
-- `Container.Load`: how it reads the items (`ZDOVars.s_items`, base64 → `ZPackage` → `Inventory.Load`), to copy it in S7/S8.
-- `Player.RemovePiece`: the exact order (`DropResources`, then destroy), so S10 mimics the hammer.
+## Checked in `decompiled/` (2026-10-01)
+- Console command: `new Terminal.ConsoleCommand(name, help, ConsoleEvent action, isCheat: true)`; the constructor
+  registers itself (`commands[name.ToLower()] = this`). Create it in a postfix of the private static
+  `Terminal.InitTerminal` (runs once, from `Terminal.Awake`). `isCheat: true` = only with `devcommands`.
+- `Container.Load`: `zdo.GetByteArray(ZDOVars.s_items)` (a byte array, not base64) → `new ZPackage(bytes)` →
+  `inventory.Load(pkg)` → `UpdateRows()` (grid height = max(`m_height`, lowest used row + 1)). S7/S8 copy this.
+- `Player.RemovePiece`: `CanBeRemoved` → `IRemoved.OnRemoved` → `WearNTear.Remove()` → RPC to the owner →
+  `Destroy(null, blockDrop: false)` → `Piece.DropResources`. S10 calls `WearNTear.Remove()`.
 
 ## Later (not in the first version)
 - Core-network steps (deposit/take through `StorageNetwork`, Tidy into vaults) with a test core.

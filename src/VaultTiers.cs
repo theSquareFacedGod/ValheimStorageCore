@@ -17,7 +17,8 @@ namespace StorageCore
         /// <summary>
         /// Rows the vault was upgraded to. Stored on the vault because the tier table can differ between clients (the
         /// server's table only arrives after spawning, a server without the mod syncs nothing, admins can edit it): a
-        /// grid sized from a smaller table would lose the items in the missing rows on the next save.
+        /// grid sized from a smaller table would lose its empty rows (capacity). Items are never lost that way:
+        /// Inventory.Load keeps items below the grid and Container.UpdateRows grows the grid to the lowest used row.
         /// </summary>
         public const string RowsKey = "StorageCore_VaultRows";
         private const int MaxRows = 16;
@@ -132,8 +133,8 @@ namespace StorageCore
         /// <summary>
         /// One check per vault shortly after it loaded and after each tier change. With LogEveryTransfer on it writes
         /// the vault's state (tier, grid, stored and table rows, items), so one LogOutput.log shows whether a vault
-        /// ever loads at the wrong size. A grid smaller than the stored rows or items outside the grid are always
-        /// logged as a warning: both mean items could be lost on the next save.
+        /// ever loads at the wrong size. Always logged as a warning: a grid smaller than the stored rows (capacity lost,
+        /// items are safe) and items outside the grid (beside it, Valheim drops them on the next load).
         /// </summary>
         public static void CheckState(Container c)
         {
