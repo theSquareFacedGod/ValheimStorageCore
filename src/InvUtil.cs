@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 
 namespace StorageCore
@@ -99,8 +102,9 @@ namespace StorageCore
                 if (changed) Util.MarkChanged(target);
             }
 
-            // 2. Fill empty slots. All mergeable stacks are full now, so vanilla's AddItem(item, pos)
-            //    places the whole clone into the given slot.
+            // 2. Fill empty slots. Valheim's public AddItem(item, pos) would first top up any non-full stack with the
+            //    same name, quality and world level - also one of a different style - so AddAt places the copy
+            //    exactly in the slot (Valheim's private AddItem(item, amount, x, y)).
             if (remaining > 0)
             {
                 var occ = Occupancy(target);
@@ -113,7 +117,7 @@ namespace StorageCore
                     var tmp = src.Clone();
                     tmp.m_stack = n;
                     tmp.m_equipped = false;
-                    if (target.AddItem(tmp, pos))
+                    if (AddAt(target, tmp, pos))
                     {
                         occ[pos.x, pos.y] = true;
                         remaining -= n;
@@ -122,6 +126,20 @@ namespace StorageCore
                 }
             }
             return amount - remaining;
+        }
+
+        private static readonly MethodInfo AddItemAt = AccessTools.Method(typeof(Inventory), "AddItem",
+            new[] { typeof(ItemDrop.ItemData), typeof(int), typeof(int), typeof(int), typeof(bool) });
+
+        /// <summary>Put a whole stack into one empty slot without merging it anywhere else.</summary>
+        private static bool AddAt(Inventory target, ItemDrop.ItemData item, Vector2i pos)
+        {
+            if (AddItemAt != null)
+            {
+                try { return (bool)AddItemAt.Invoke(target, new object[] { item, item.m_stack, pos.x, pos.y, false }); }
+                catch (Exception e) { Plugin.Log.LogDebug($"Inventory.AddItem(x, y) failed: {e.Message}"); }
+            }
+            return target.AddItem(item, pos); // fallback if a game update renamed it: may merge styles, Safety corrects
         }
 
         private static IEnumerable<Vector2i> SlotOrder(int w, int h, bool avoidHotbar)

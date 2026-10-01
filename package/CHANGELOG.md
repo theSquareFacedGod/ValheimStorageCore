@@ -10,6 +10,10 @@
   vault gives back the build cost and everything paid for upgrades. Tier table `VaultTiers` (synced from the server).
   Each tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
   Vaults snap side by side and on top of each other.
+- Multiplayer: while building or crafting at a station near a core, the mod now takes over only the chests that hold
+  materials for the selected piece or recipe (before: every chest near the core, every 3 seconds). Players building
+  at the same core no longer pass all chests back and forth.
+- Stackable items of different styles (only from other mods) are now always stored in separate stacks.
 
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.

@@ -387,16 +387,60 @@ namespace StorageCore
             AcquireNearby(force: true);
         }
 
+        private static readonly System.Reflection.FieldInfo SelectedRecipeField = AccessTools.Field(typeof(InventoryGui), "m_selectedRecipe");
+        private static readonly System.Reflection.PropertyInfo SelectedRecipeProp = SelectedRecipeField?.FieldType.GetProperty("Recipe");
+        private static object _lastWanted;
+
+        /// <summary>The build piece or station recipe the player has selected right now (null if none).</summary>
+        private static object Selected(Player p, out Piece.Requirement[] reqs, out string name)
+        {
+            reqs = null; name = null;
+            if (p.InPlaceMode())
+            {
+                var piece = p.GetSelectedPiece();
+                if (piece == null) return null;
+                reqs = piece.m_resources; name = piece.m_name;
+                return piece;
+            }
+            if (InventoryGui.instance == null || SelectedRecipeField == null || SelectedRecipeProp == null) return null;
+            try
+            {
+                var recipe = SelectedRecipeProp.GetValue(SelectedRecipeField.GetValue(InventoryGui.instance), null) as Recipe;
+                if (recipe == null) return null;
+                reqs = recipe.m_resources; name = recipe.name;
+                return recipe;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// Takes over (from other players) only the chests that hold materials of the selected build piece or recipe,
+        /// right when the selection changes and then every 3 s. Before 1.2.0 every chest near the core was claimed every
+        /// 3 s while building or crafting, so two players building at the same core kept passing all chests back and
+        /// forth (network traffic for nothing). Single player: everything is owned already, nothing happens.
+        /// </summary>
         private static void AcquireNearby(bool force)
         {
             var p = Player.m_localPlayer;
             if (p == null) return;
-            if (!force && Time.time < _nextAcquire) return;
+            var what = Selected(p, out var reqs, out var label);
+            bool changed = !ReferenceEquals(what, _lastWanted);
+            if (!force && !changed && Time.time < _nextAcquire) return;
+            _lastWanted = what;
             _nextAcquire = Time.time + 3f;
+            if (reqs == null || reqs.Length == 0) return;
+            var names = new HashSet<string>();
+            foreach (var r in reqs)
+                if (r != null && r.m_resItem != null) names.Add(r.m_resItem.m_itemData.m_shared.m_name);
+            if (names.Count == 0) return;
             var net = StorageNetwork.ForPosition(p.transform.position);
             if (net == null) return;
-            var todo = net.All.Where(c => c != null && !Util.IsOwner(c) && !Ownership.IsPending(c) && !Ownership.RecentlyDenied(c)).ToList();
-            if (todo.Count > 0) Ownership.Acquire(todo, Invalidate);
+            net.ViewAll = true; // also look into chests other players own right now
+            var todo = net.HoldingAny(names)
+                .Where(c => !Util.IsOwner(c) && !Ownership.IsPending(c) && !Ownership.RecentlyDenied(c)).ToList();
+            if (todo.Count == 0) return;
+            Diagnostics.Log($"[Ownership] {Util.Localize(label)}: claiming {todo.Count} chest(s) with its materials");
+            Ownership.Acquire(todo, Invalidate);
         }
 
         public static void Update()

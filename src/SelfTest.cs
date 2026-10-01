@@ -250,6 +250,16 @@ namespace StorageCore
             Result("S11", Vault.Tier(v2) == 2 && paid2 == "" && d2 == "",
                 $"tier {Vault.Tier(v2)} (expected 2), paid '{paid2}' (expected none), inventory changes: {(d2 == "" ? "none" : d2)} ({msg2})");
             yield return RemoveAndCount("S11b", second, new Dictionary<string, int>(build));
+
+            // S13 item styles stay apart: storing an item of style 1 next to a half stack of style 0 must use a new slot
+            // (the safety check counts by style; a merge would look like missing items)
+            var styles = new Inventory("SelfTest", null, 8, 2);
+            var a = Make("Stone", 10); a.m_variant = 0;
+            var b = Make("Stone", 10); b.m_variant = 1;
+            int movedA = InvUtil.MoveInto(styles, a, 10), movedB = InvUtil.MoveInto(styles, b, 10);
+            var st = styles.GetAllItems();
+            bool s13 = movedA == 10 && movedB == 10 && st.Count == 2 && st.Any(i => i.m_variant == 0 && i.m_stack == 10) && st.Any(i => i.m_variant == 1 && i.m_stack == 10);
+            Result("S13", s13, $"{st.Count} stack(s): {string.Join(", ", st.Select(i => $"style {i.m_variant} x{i.m_stack}").ToArray())} (expected style 0 x10, style 1 x10)");
         }
 
         private static IEnumerator Upgrade(string step, Player p, Container vault, List<KeyValuePair<ItemDrop, int>> cost,
