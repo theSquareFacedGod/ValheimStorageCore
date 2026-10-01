@@ -122,8 +122,8 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   | 6 | 56 | 10 Black marble, 4 Eitr | Black forge |
   | 7 | 64 | 6 Flametal, 10 Grausten | Black forge |
 
-  The table is configurable (`VaultTiers`). Each tier shows what it is made of: timber, bronze, iron, silver or
-  black metal fittings, eitr glow, flametal.
+  The table is configurable (`VaultTiers`); changing it never makes vaults that are already upgraded smaller. Each
+  tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
 - **Nothing is lost**: a vault with items in it cannot be removed with the hammer (empty it first). Removing a vault
   gives back its build cost **and everything paid for its upgrades**. A destroyed vault leaves its items in crates.
 
@@ -167,7 +167,7 @@ chests, whether stations and building use chest materials, and whether Repair al
   to Valheim Plus, so no chest is counted twice (a note is written to the log). The Storage Core window works as usual.
 - Other mods that also let you craft or build from chests (craft-from-containers mods) may conflict. Use one of them.
 - Tested in single player and in a player-hosted game with two players. Not tested on a dedicated server yet; install
-  the mod on the server as well.
+  the mod on the server as well. Rune Vaults: tested in single player so far.
 - **Rune Vaults need the mod**: if you remove Storage Core, vaults and their contents are gone from the game until you
   install it again. Empty them first (Drop all items).
 - Rune Vaults have no Deep North tier yet.
