@@ -1,6 +1,6 @@
 # Self-test plan – `storagecore_selftest`
 
-**Status (2026-10-01): implemented in `src/SelfTest.cs` (vault steps S1–S12, version A), compiles, not run in game yet. World name must contain "test" (decided), all steps run even after a FAIL (decided). Stops early only if S1 or S2 fail.**
+**Status (2026-10-01): implemented in `src/SelfTest.cs` (vault steps S1–S12 + S11b, version A) and run in game: 13/13 passed (world "testmod"). World name must contain "test", all steps run even after a FAIL, stops early only if S1 or S2 fail. Test items are full stacks: `Inventory.AddItem(item, slot)` tops up other non-full stacks of the same item first.**
 
 ## Goal
 One console command that runs the Rune Vault checks by itself in a test world and writes `[SelfTest] ... PASS/FAIL`
