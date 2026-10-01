@@ -199,12 +199,16 @@ namespace StorageCore
 
         public static void Update()
         {
-            if (HeldUntil.Count > 0 && Time.time > _nextHoldCleanup)
+            if ((HeldUntil.Count > 0 || DeniedAt.Count > 0) && Time.time > _nextHoldCleanup)
             {
                 _nextHoldCleanup = Time.time + 5f;
                 var old = new List<Container>();
                 foreach (var kv in HeldUntil) if (kv.Key == null || Time.time > kv.Value) old.Add(kv.Key);
                 foreach (var c in old) HeldUntil.Remove(c);
+                // refusals only matter for 3 s (RecentlyDenied); without this the map grew for the whole session
+                old.Clear();
+                foreach (var kv in DeniedAt) if (kv.Key == null || Time.time - kv.Value > 10f) old.Add(kv.Key);
+                foreach (var c in old) DeniedAt.Remove(c);
             }
             if (PendingMap.Count == 0) return;
             float timeout = Mathf.Max(0.25f, ModConfig.OwnershipTimeout.Value);

@@ -416,6 +416,7 @@ namespace StorageCore
         private static readonly System.Reflection.FieldInfo SelectedRecipeField = AccessTools.Field(typeof(InventoryGui), "m_selectedRecipe");
         private static readonly System.Reflection.PropertyInfo SelectedRecipeProp = SelectedRecipeField?.FieldType.GetProperty("Recipe");
         private static object _lastWanted;
+        private static float _nextSelectionCheck;
 
         /// <summary>The build piece or station recipe the player has selected right now (null if none).</summary>
         private static object Selected(Player p, out Piece.Requirement[] reqs, out string name)
@@ -449,6 +450,8 @@ namespace StorageCore
         {
             var p = Player.m_localPlayer;
             if (p == null) return;
+            if (!force && Time.time < _nextSelectionCheck) return; // reading the selection uses reflection: 4x a second is enough
+            _nextSelectionCheck = Time.time + 0.25f;
             var what = Selected(p, out var reqs, out var label);
             bool changed = !ReferenceEquals(what, _lastWanted);
             if (!force && !changed && Time.time < _nextAcquire) return;

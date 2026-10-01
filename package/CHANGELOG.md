@@ -20,6 +20,7 @@
   your normal chests into vaults (following your filters) and makes the emptied chests glow.
 - Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and
   quality level separately (before it could be too many or too few).
+- Vault runes glow in the colour of the nearest core and brighter the fuller the vault is.
 
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.

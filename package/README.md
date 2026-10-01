@@ -132,6 +132,8 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   hold it, then to vaults with room, and only then to normal chests (config `VaultsFirst`).
 - **Move into vaults** (Vaults tab): moves the contents of your normal chests into vaults with room in one click,
   following your filters. The chests that are empty afterwards glow for 20 s, so you can find and remove them.
+- **Glowing runes**: a vault glows in the colour of the nearest Storage Core (its colour dots) and the brighter the
+  fuller it is, so a wall of vaults shows at a glance where there is room.
 - Works with Valheim Plus machines that pull from and deposit into nearby chests (smelters, kilns, fermenters ...).
 
 ## Fast, but fair

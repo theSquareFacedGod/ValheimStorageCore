@@ -994,6 +994,15 @@ namespace StorageCore
             }
             var pinv = Player.m_localPlayer != null ? Player.m_localPlayer.GetInventory() : null;
             bool free = Player.m_localPlayer != null && Player.m_localPlayer.NoCostCheat();
+            // Material counts once per refresh (one pass over all chests), not per vault and cost item.
+            var have = _vaults.Count > 0 ? _net.CountsByName() : new Dictionary<string, int>();
+            if (pinv != null && _vaults.Count > 0)
+                foreach (var it in pinv.GetAllItems())
+                {
+                    if (it.m_equipped) continue;
+                    have.TryGetValue(it.m_shared.m_name, out int n);
+                    have[it.m_shared.m_name] = n + it.m_stack;
+                }
             for (int i = 0; i < VaultRows.Count; i++)
             {
                 var row = VaultRows[i];
@@ -1021,9 +1030,9 @@ namespace StorageCore
                     foreach (var kv in VaultTiers.Costs(next))
                     {
                         string n = kv.Key.m_itemData.m_shared.m_name;
-                        int have = (pinv != null ? InvUtil.CountByName(pinv, n) : 0) + _net.CountByName(n);
-                        if (have < kv.Value && !free) can = false;
-                        parts.Add($"<color={(have >= kv.Value || free ? "#bfe6a0" : "#ff8a6a")}>{Util.Localize(n)} {Util.ShortCount(have)}/{kv.Value}</color>");
+                        have.TryGetValue(n, out int got);
+                        if (got < kv.Value && !free) can = false;
+                        parts.Add($"<color={(got >= kv.Value || free ? "#bfe6a0" : "#ff8a6a")}>{Util.Localize(n)} {Util.ShortCount(got)}/{kv.Value}</color>");
                     }
                     var st = VaultTiers.StationPrefab(next);
                     if (st != null)

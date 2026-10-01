@@ -29,6 +29,9 @@ namespace StorageCore
             public int Rows;
             public string Cost = "";          // PrefabName:Amount,... ("" for tier 1: the build cost)
             public string StationPrefab;      // e.g. "forge"; null = no station needed
+            internal List<KeyValuePair<ItemDrop, int>> CostCache;
+            internal CraftingStation StationCache;
+            internal bool StationResolved;
         }
 
         /// <summary>Default table: tier 1 = the build piece, tiers 2-7 follow the biomes (Deep North comes later).</summary>
@@ -185,12 +188,18 @@ namespace StorageCore
         }
 
         // ------------------------------------------------------------------ costs
+        /// <summary>
+        /// The tier's upgrade cost as items. Cached on the tier (the Vaults tab asks for every vault on every refresh,
+        /// and looking the items up searches thousands of prefabs); a new table creates new tiers, so no stale cache.
+        /// </summary>
         internal static List<KeyValuePair<ItemDrop, int>> Costs(Tier t)
         {
+            if (t == null || ZNetScene.instance == null) return new List<KeyValuePair<ItemDrop, int>>();
+            if (t.CostCache != null) return t.CostCache;
             var list = new List<KeyValuePair<ItemDrop, int>>();
-            if (t == null || ZNetScene.instance == null) return list;
             foreach (var r in CorePiece.ParseRecipe(ZNetScene.instance.m_prefabs, t.Cost, fallback: false))
                 if (r.m_resItem != null && r.m_amount > 0) list.Add(new KeyValuePair<ItemDrop, int>(r.m_resItem, r.m_amount));
+            t.CostCache = list;
             return list;
         }
 
@@ -200,8 +209,11 @@ namespace StorageCore
         internal static CraftingStation StationPrefab(Tier t)
         {
             if (t?.StationPrefab == null || ZNetScene.instance == null) return null;
+            if (t.StationResolved) return t.StationCache;
             var go = CorePiece.Find(ZNetScene.instance.m_prefabs, t.StationPrefab);
-            return go != null ? go.GetComponent<CraftingStation>() : null;
+            t.StationCache = go != null ? go.GetComponent<CraftingStation>() : null;
+            t.StationResolved = true;
+            return t.StationCache;
         }
 
         internal static string StationName(Tier t)

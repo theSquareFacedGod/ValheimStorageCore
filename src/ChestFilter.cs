@@ -33,6 +33,7 @@ namespace StorageCore
             if (string.IsNullOrEmpty(raw)) return null;
             if (Cache.TryGetValue(c, out var cached) && cached.Key == raw) return cached.Value;
             var set = new HashSet<string>(raw.Split(new[] { '|' }, System.StringSplitOptions.RemoveEmptyEntries));
+            if (Cache.Count > 4096) Cache.Clear(); // forget destroyed chests now and then (like StorageNetwork.TypeFlags)
             Cache[c] = new KeyValuePair<string, HashSet<string>>(raw, set);
             return set;
         }

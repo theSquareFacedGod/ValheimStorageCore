@@ -50,5 +50,6 @@ Things the self-test cannot see (looks, menus, multiplayer).
 | B9 | Core window → **Vaults** tab | every vault listed with tier, slots, next upgrade; click a row = it glows; Upgrade works |
 | B10 | Put a few items in a normal chest near the core → Vaults tab → **Move into vaults** | the chest is emptied into vaults and glows |
 | B11 | (Valheim Plus) smelter with auto-fuel next to a vault holding coal and ore | the smelter takes from the vault; bars land in the vault |
+| B12 | Fill one vault, leave one empty; change the core's colour dots | full vault glows brighter; both vaults take the core's colour within ~1 s |
 
 Write down the numbers that looked wrong, then say **"test done"**.

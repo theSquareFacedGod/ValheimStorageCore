@@ -19,6 +19,10 @@ namespace StorageCore
         private const float Chamfer = 0.1f;          // cut corners of the slabs (body/bands scaled to match)
         public const int VaultTierLooks = 7;
 
+        /// <summary>The vault's rune glow (strip, top rune, carved runes): recoloured and dimmed by the Vault component.
+        /// Tier accents (eitr, flametal) are not in here and keep their own colour.</summary>
+        internal static readonly HashSet<Material> VaultGlowMaterials = new HashSet<Material>();
+
         private struct TierLook
         {
             public Material Band, Rivet, Accent; // Accent: glowing corner lines (tiers 6 and 7), else null
@@ -51,6 +55,8 @@ namespace StorageCore
             _emissiveShader = standard;
             var glowMat = Emissive(glow, 0f, 2.2f);
             var runeGlowMat = Emissive(glow, 0f, 1.5f);
+            VaultGlowMaterials.Add(glowMat);
+            VaultGlowMaterials.Add(runeGlowMat);
 
             var model = new GameObject("VaultModel");
             model.transform.SetParent(root.transform, false);

@@ -15,11 +15,70 @@ namespace StorageCore
         private float _next;
         private float _checkAt = -1f; // when to write the state line / run the grid check (-1 = nothing due)
 
+        private struct GlowSlot
+        {
+            public Renderer Renderer;
+            public int Index;
+            public ObeliskBuilder.GlowSpec Spec;
+        }
+
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private readonly List<GlowSlot> _glow = new List<GlowSlot>();
+        private MaterialPropertyBlock _block;
+        private int _glowKey = int.MinValue;
+
         private void Awake()
         {
             Container = GetComponent<Container>();
             _tierParts = transform.Find("VaultModel/TierParts");
             _checkAt = Time.time + 2f; // after Valheim loaded the items
+            foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && ObeliskBuilder.VaultGlowMaterials.Contains(mats[i]) && ObeliskBuilder.GlowSpecs.TryGetValue(mats[i], out var spec))
+                        _glow.Add(new GlowSlot { Renderer = r, Index = i, Spec = spec });
+            }
+        }
+
+        /// <summary>
+        /// The runes glow in the colour of the nearest Storage Core (its colour dots) and brighter the fuller the vault
+        /// is - a wall of vaults shows at a glance where there is room. Recoloured with MaterialPropertyBlocks, only
+        /// when the colour or the fill step (10 %) changed.
+        /// </summary>
+        private void UpdateGlow()
+        {
+            if (_glow.Count == 0) return;
+            CoreBlock nearest = null;
+            float best = float.MaxValue;
+            foreach (var core in Registry.CoresCovering(transform.position))
+            {
+                float d = (core.transform.position - transform.position).sqrMagnitude;
+                if (d < best) { best = d; nearest = core; }
+            }
+            var color = nearest != null ? ObeliskColor.Current(nearest) : ModConfig.ObeliskGlow.Value;
+            int total = TotalSlots(Container);
+            int step = total > 0 ? Mathf.RoundToInt(10f * UsedSlots(Container) / total) : 0;
+            int key = ObeliskColor.Pack(color) * 16 + step;
+            if (key == _glowKey) return;
+            _glowKey = key;
+            float bright = 0.3f + 0.07f * step; // empty 30 %, full 100 %
+            if (_block == null) _block = new MaterialPropertyBlock();
+            foreach (var s in _glow)
+            {
+                if (s.Renderer == null) continue;
+                var c = Color.Lerp(color, Color.white, s.Spec.WhiteMix);
+                float k = s.Spec.Intensity * bright;
+                _block.Clear();
+                if (s.Spec.Standard)
+                {
+                    _block.SetColor(EmissionId, new Color(c.r * k, c.g * k, c.b * k, 1f));
+                    _block.SetColor(ColorId, new Color(c.r * 0.12f, c.g * 0.12f, c.b * 0.12f, 1f));
+                }
+                else _block.SetColor(ColorId, new Color(c.r * k, c.g * k, c.b * k, 1f));
+                s.Renderer.SetPropertyBlock(_block, s.Index);
+            }
         }
 
         /// <summary>
@@ -45,6 +104,7 @@ namespace StorageCore
                 _checkAt = -1f;
                 VaultTiers.CheckState(Container);
             }
+            UpdateGlow();
         }
 
         private void ShowTier(int tier)
