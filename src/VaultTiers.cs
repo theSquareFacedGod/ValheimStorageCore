@@ -129,6 +129,44 @@ namespace StorageCore
                 if (c != null && Vault.Is(c)) Apply(c);
         }
 
+        /// <summary>
+        /// One check per vault shortly after it loaded and after each tier change. With LogEveryTransfer on it writes
+        /// the vault's state (tier, grid, stored and table rows, items), so one LogOutput.log shows whether a vault
+        /// ever loads at the wrong size. A grid smaller than the stored rows or items outside the grid are always
+        /// logged as a warning: both mean items could be lost on the next save.
+        /// </summary>
+        public static void CheckState(Container c)
+        {
+            try
+            {
+                var zdo = Util.GetZDO(c);
+                var inv = c != null ? c.GetInventory() : null;
+                if (zdo == null || inv == null) return;
+                int tier = Vault.Tier(c);
+                int stored = zdo.GetInt(RowsKey, 0);
+                int tableRows = Get(Mathf.Min(tier, MaxTier))?.Rows ?? VaultPiece.Tier1Rows;
+                int w = inv.GetWidth(), h = inv.GetHeight();
+                int stacks = 0, total = 0, lastRow = 0, outside = 0;
+                foreach (var it in inv.GetAllItems())
+                {
+                    stacks++;
+                    total += it.m_stack;
+                    var p = it.m_gridPos;
+                    if (p.x < 0 || p.y < 0 || p.x >= w || p.y >= h) outside++;
+                    else lastRow = Mathf.Max(lastRow, p.y + 1);
+                }
+                string where = $"Rune Vault at {c.transform.position:F0}";
+                Diagnostics.Log($"[Vault] {where}: tier {tier}, grid {w}x{h} ({w * h} slots), stored rows {(stored > 0 ? stored.ToString() : "none")}, " +
+                                $"table rows {tableRows} ({(ConfigSync.FromServer ? "server" : "local")} table), {stacks} stacks / {total} items, " +
+                                $"last used row {lastRow}, owner {(Util.IsOwner(c) ? "yes" : "no")}");
+                if (stored > 0 && h < Mathf.Min(stored, MaxRows))
+                    Plugin.Log.LogWarning($"[Safety] {where}: grid has {h} rows but the vault was upgraded to {stored} rows");
+                if (outside > 0)
+                    Plugin.Log.LogWarning($"[Safety] {where}: {outside} item stack(s) lie outside its {w}x{h} grid");
+            }
+            catch (Exception e) { Plugin.Log.LogDebug(e); }
+        }
+
         // ------------------------------------------------------------------ costs
         internal static List<KeyValuePair<ItemDrop, int>> Costs(Tier t)
         {

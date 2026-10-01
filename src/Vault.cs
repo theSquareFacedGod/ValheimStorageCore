@@ -13,16 +13,19 @@ namespace StorageCore
         private Transform _tierParts;
         private int _shownTier = -1;
         private float _next;
+        private float _checkAt = -1f; // when to write the state line / run the grid check (-1 = nothing due)
 
         private void Awake()
         {
             Container = GetComponent<Container>();
             _tierParts = transform.Find("VaultModel/TierParts");
+            _checkAt = Time.time + 2f; // after Valheim loaded the items
         }
 
         /// <summary>
         /// Shows the metal work of the vault's tier (timber, bronze, iron ...) and keeps the grid size in step.
-        /// Checked about once a second; costs nothing when unchanged.
+        /// Checked about once a second; costs nothing when unchanged. Shortly after loading and after every tier
+        /// change the vault's state is checked once (see <see cref="VaultTiers.CheckState"/>).
         /// </summary>
         private void Update()
         {
@@ -30,9 +33,22 @@ namespace StorageCore
             _next = Time.time + 1f + UnityEngine.Random.value * 0.2f;
             if (Util.GetZDO(Container) == null) return;
             int tier = Tier(Container);
-            if (tier == _shownTier) return;
-            _shownTier = tier;
-            VaultTiers.Apply(Container);
+            if (tier != _shownTier)
+            {
+                if (_shownTier >= 0) _checkAt = Time.time; // tier changed: check again on the next tick
+                _shownTier = tier;
+                VaultTiers.Apply(Container);
+                ShowTier(tier);
+            }
+            if (_checkAt >= 0f && Time.time >= _checkAt)
+            {
+                _checkAt = -1f;
+                VaultTiers.CheckState(Container);
+            }
+        }
+
+        private void ShowTier(int tier)
+        {
             if (_tierParts == null) return;
             int look = Mathf.Clamp(tier, 1, _tierParts.childCount); // higher tiers from a custom table keep the last look
             foreach (Transform t in _tierParts)
