@@ -104,6 +104,27 @@ namespace StorageCore
             return net != null && net.All.Count > 0;
         }
 
+        /// <summary>Debug: Valheim takes building/crafting materials, but not from the chests - say why.</summary>
+        private static void LogWhyNoNetwork(string name, int amount)
+        {
+            var p = Player.m_localPlayer;
+            if (p == null) return;
+            bool building = p.InPlaceMode();
+            string why;
+            if (ModCompat.OtherCraftFromChest) why = "Valheim Plus 'Craft From Chest' is on";
+            else if (building ? !ConfigSync.BuildingUsesNetwork : !ConfigSync.VanillaStationsUseNetwork)
+                why = building ? "setting BuildingUsesNetwork is off" : "setting VanillaStationsUseNetwork is off";
+            else
+            {
+                var net = CurrentNet();
+                why = net == null ? $"no Storage Core within {ConfigSync.CoreRadius:0} m of you"
+                    : "the Storage Core in range has no chests connected";
+            }
+            Diagnostics.Log($"[Transfer] {(building ? "Build" : "Station craft")}: {Util.Localize(name)} x{amount} -> all from inventory, chests not used: {why}");
+        }
+
+        private static bool? _lastNoCost;
+
         private static Dictionary<string, int> Counts(StorageNetwork net)
         {
             if (_counts == null || Time.time - _countsTime > 0.25f)
@@ -147,7 +168,12 @@ namespace StorageCore
         {
             try
             {
-                if (!IsPlayerInventory(__instance) || !NetworkActive(out var net)) return;
+                if (!IsPlayerInventory(__instance)) return;
+                if (!NetworkActive(out var net))
+                {
+                    if (Safety.Debug && _scope > 0 && !_suppress && amount > 0) LogWhyNoNetwork(name, amount);
+                    return;
+                }
                 if (name == null || amount <= 0) return;
                 int quality = itemQuality;
 
@@ -451,6 +477,17 @@ namespace StorageCore
             bool crafting = ConfigSync.VanillaStationsUseNetwork && InventoryGui.IsVisible() && p.GetCurrentCraftingStation() != null;
             bool building = ConfigSync.BuildingUsesNetwork && p.InPlaceMode();
             if ((crafting || building) && !ModCompat.OtherCraftFromChest) AcquireNearby(force: false);
+            // Debug: with no-cost mode on nothing is taken at all (from the inventory or the chests) - say so once
+            // when building starts or the mode changes, so a test log is never ambiguous.
+            if (Safety.Debug && p.InPlaceMode())
+            {
+                bool nc = p.NoCostCheat();
+                if (_lastNoCost != nc)
+                {
+                    _lastNoCost = nc;
+                    Diagnostics.Log($"[Build] No-cost mode is {(nc ? "ON: building takes no materials at all" : "off")}");
+                }
+            }
         }
     }
 }
