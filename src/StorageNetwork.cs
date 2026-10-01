@@ -28,6 +28,10 @@ namespace StorageCore
         /// </summary>
         public bool ViewAll;
 
+        /// <summary>Only set by the self-test: "vaults first" without writing the config file.</summary>
+        internal static bool? TestVaultsFirstOverride;
+        private static bool VaultsFirstOn => TestVaultsFirstOverride ?? ModConfig.VaultsFirst.Value;
+
         /// <summary>Chests this client may change right now (it owns them and nobody has them open).</summary>
         public IEnumerable<Container> Usable => All.Where(c => c != null && Util.IsOwner(c) && !c.IsInUse());
 
@@ -67,9 +71,74 @@ namespace StorageCore
                 space += InvUtil.FreeSpaceFor(c.GetInventory(), item);
             }
             if (space < amount)
+            {
                 foreach (var c in Readable)
                     if (ChestFilter.Get(c) == null && !list.Contains(c)) list.Add(c);
+            }
+            else if (VaultsFirstOn)
+            {
+                foreach (var c in Readable) // vaults with room come before normal chests, so claim them too
+                    if (Vault.Is(c) && ChestFilter.Get(c) == null && !list.Contains(c) && InvUtil.EmptySlots(c.GetInventory()) > 0) list.Add(c);
+            }
             return list;
+        }
+
+        /// <summary>
+        /// "Move into vaults": moves everything from normal chests into Rune Vaults with room. Filters are respected:
+        /// an item only goes to a vault that wants it at least as much as the chest it is in (an item in a Food chest
+        /// stays there unless a vault is tagged Food). Vaults that already hold the item come first. Every item type
+        /// moved is checked by Safety. Returns the number of stacks moved; 'emptied' lists the chests that are empty now.
+        /// </summary>
+        public int MoveIntoVaults(out List<Container> emptied)
+        {
+            emptied = new List<Container>();
+            var usable = Usable.ToList();
+            foreach (var c in usable) Util.RefreshContainer(c);
+            var vaults = usable.Where(Vault.Is).ToList();
+            var chests = usable.Where(c => !Vault.Is(c)).ToList();
+            if (vaults.Count == 0 || chests.Count == 0) return 0;
+            var filters = usable.ToDictionary(c => c, ChestFilter.Get);
+            var hadItems = new HashSet<Container>(chests.Where(c => c.GetInventory().NrOfItems() > 0));
+            int moves = 0;
+            using (var batch = new ContainerBatch())
+            {
+                foreach (var src in chests)
+                {
+                    foreach (var it in src.GetInventory().GetAllItems().ToList())
+                    {
+                        if (it.m_equipped) continue;
+                        int srcSpec = ChestFilter.Specificity(filters[src], it);
+                        var targets = vaults
+                            .Where(v => filters[v] == null ? srcSpec == 0 : ChestFilter.Specificity(filters[v], it) >= Mathf.Max(1, srcSpec))
+                            .Where(v => InvUtil.FreeSpaceFor(v.GetInventory(), it) > 0)
+                            .OrderByDescending(v => ChestFilter.Specificity(filters[v], it))
+                            .ThenByDescending(v => InvUtil.CountByName(v.GetInventory(), it.m_shared.m_name, -1, false))
+                            .ToList();
+                        if (targets.Count == 0) continue;
+                        var match = Safety.ByGroup(InvUtil.GroupKey(it));
+                        var sample = it.Clone();
+                        int before = Safety.Count(null, usable, match);
+                        int left = it.m_stack;
+                        batch.Touch(src);
+                        foreach (var v in targets)
+                        {
+                            if (left <= 0) break;
+                            batch.Touch(v);
+                            int n = InvUtil.MoveInto(v.GetInventory(), it, left);
+                            if (n <= 0) continue;
+                            src.GetInventory().RemoveItem(it, n);
+                            left -= n;
+                        }
+                        if (left < sample.m_stack) moves++;
+                        int after = Safety.Count(null, usable, match);
+                        Safety.Enforce("Move into vaults", sample, before, after, 0, null, usable, match);
+                    }
+                }
+            }
+            foreach (var c in hadItems)
+                if (c.GetInventory().NrOfItems() == 0) emptied.Add(c);
+            Safety.Log($"Move into vaults: {moves} stacks moved, {emptied.Count} chest(s) empty now");
+            return moves;
         }
 
         /// <summary>Chests that (as far as this client knows) hold items of the group.</summary>
@@ -326,24 +395,40 @@ namespace StorageCore
                 }
 
                 // Pass 0: chests that are set up for this item: exact item filters first, then Smelter, then other tags.
-                foreach (var c in filtered.OrderByDescending(c => spec[c]).ThenByDescending(c => InvUtil.CountByName(c.GetInventory(), name, -1, false)))
+                foreach (var c in filtered.OrderByDescending(c => spec[c])
+                             .ThenByDescending(c => VaultsFirstOn && Vault.Is(c))
+                             .ThenByDescending(c => InvUtil.CountByName(c.GetInventory(), name, -1, false)))
                 {
                     if (remaining <= 0) break;
                     remaining -= Put(c, remaining);
                 }
 
-                // Pass 1: chests that already hold this item, most of it first.
+                // Pass 1: chests that already hold this item, most of it first. With VaultsFirst: Rune Vaults that hold it,
+                // then vaults with free slots, and only then normal chests that hold it - so items move into the vaults
+                // over time and the old chests run empty.
+                bool vaultsFirst = VaultsFirstOn;
                 var holders = open
-                    .Select(c => new { c, n = InvUtil.CountByName(c.GetInventory(), name, -1, false) })
+                    .Select(c => new { c, n = InvUtil.CountByName(c.GetInventory(), name, -1, false), v = vaultsFirst && Vault.Is(c) })
                     .Where(x => x.n > 0)
-                    .OrderByDescending(x => x.n)
+                    .OrderByDescending(x => x.v)
+                    .ThenByDescending(x => x.n)
                     .Select(x => x.c)
                     .ToList();
-                foreach (var c in holders)
+                var emptyVaults = vaultsFirst
+                    ? open.Where(c => Vault.Is(c) && !holders.Contains(c) && InvUtil.EmptySlots(c.GetInventory()) > 0)
+                          .OrderBy(c => (c.transform.position - Center).sqrMagnitude).ToList()
+                    : new List<Container>();
+                int firstChestHolder = vaultsFirst ? holders.FindIndex(c => !Vault.Is(c)) : 0;
+                if (firstChestHolder < 0) firstChestHolder = holders.Count;
+                var order = new List<Container>(holders.Take(firstChestHolder));
+                order.AddRange(emptyVaults);
+                order.AddRange(holders.Skip(firstChestHolder));
+                foreach (var c in order)
                 {
                     if (remaining <= 0) break;
                     remaining -= Put(c, remaining);
                 }
+                holders.AddRange(emptyVaults); // not again in pass 2
 
                 // Pass 2: any chest with room, preferring chests that hold items of the same kind.
                 if (remaining > 0 && ModConfig.DepositIntoEmptyChests.Value)

@@ -98,7 +98,7 @@ namespace StorageCore
                 };
                 if (filter.Length > 0 && !opt.Name.ToLowerInvariant().Contains(filter)) continue;
 
-                FillRequirements(opt, 1, pc, nc, cheat);
+                FillRequirements(opt, 1, pc, nc, cheat, player.GetInventory(), net);
 
                 if (!opt.CanCraft && !ModConfig.ShowUncraftable.Value) continue;
                 result.Add(opt);
@@ -112,7 +112,8 @@ namespace StorageCore
             return result;
         }
 
-        private static void FillRequirements(CraftOption opt, int quality, Dictionary<string, int> pc, Dictionary<string, int> nc, bool cheat)
+        private static void FillRequirements(CraftOption opt, int quality, Dictionary<string, int> pc, Dictionary<string, int> nc, bool cheat,
+            Inventory inv, StorageNetwork net)
         {
             int max = int.MaxValue;
             int anyMax = 0;
@@ -128,13 +129,35 @@ namespace StorageCore
                 opt.Reqs.Add(cr);
                 int possible = cr.Have / need;
                 max = Mathf.Min(max, possible);
-                anyMax = Mathf.Max(anyMax, possible);
+                if (opt.OnlyOneIngredient) anyMax += OneOfCrafts(req, name, need, inv, net);
             }
             if (opt.OnlyOneIngredient) max = anyMax;
             if (opt.Reqs.Count == 0) max = 999;
             if (cheat) max = 999;
             opt.MaxCrafts = max == int.MaxValue ? 0 : max;
             if (opt.IsUpgrade) opt.MaxCrafts = Mathf.Min(1, opt.MaxCrafts);
+        }
+
+        /// <summary>
+        /// Crafts a "one of these" ingredient (raw fish) allows: each craft uses 'need' items of ONE quality level, and
+        /// every ingredient and level counts on its own - so per level, then added up (before 1.2.0 all levels were
+        /// added together and only the best ingredient counted, which could be too many or too few for Ctrl = max).
+        /// </summary>
+        private static int OneOfCrafts(Piece.Requirement req, string name, int need, Inventory inv, StorageNetwork net)
+        {
+            if (need <= 0) return 0;
+            int crafts = 0;
+            int maxQ = Mathf.Max(1, req.m_resItem.m_itemData.m_shared.m_maxQuality);
+            for (int q = 1; q <= maxQ; q++)
+            {
+                int have = 0;
+                if (inv != null)
+                    foreach (var it in inv.GetAllItems())
+                        if (!it.m_equipped && it.m_quality == q && it.m_shared.m_name == name && InvUtil.WorldLevelOk(it)) have += it.m_stack;
+                if (net != null) have += net.CountByName(name, q, matchWorldLevel: true);
+                crafts += have / need;
+            }
+            return crafts;
         }
 
         /// <summary>Upgrade options for the gear the player is carrying (same rules as the vanilla Upgrade tab).</summary>
@@ -189,7 +212,7 @@ namespace StorageCore
                         UpgradeItem = item,
                         Quality = q
                     };
-                    FillRequirements(opt, q, pc, nc, cheat);
+                    FillRequirements(opt, q, pc, nc, cheat, inv, net);
                     if (!opt.CanCraft && !ModConfig.ShowUncraftable.Value) continue;
                     result.Add(opt);
                 }

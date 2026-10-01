@@ -25,7 +25,7 @@ Just follow the boxes. When done, tell Claude **"test done"** – Claude reads t
    ```
    then press **F5** again to close the console.
 4. Watch: a vault and a forge appear in front of you, change, and disappear again (a few seconds).
-5. A message in the middle of the screen says **"Storage Core self-test: 14/14 passed"**
+5. A message in the middle of the screen says **"Storage Core self-test: 16/16 passed"**
    (or how many failed).
 6. Quit the game. Say **"test done"**.
 
@@ -47,5 +47,8 @@ Things the self-test cannot see (looks, menus, multiplayer).
 | B6 | Hammer: remove a **full** vault | refused, message "Empty the Rune Vault first" |
 | B7 | **E** → **Drop all items** (click twice) | floating crates next to the vault |
 | B8 | Upgrade a vault a few times (**U**, `nocost` is fine) | the metal parts change look per tier |
+| B9 | Core window → **Vaults** tab | every vault listed with tier, slots, next upgrade; click a row = it glows; Upgrade works |
+| B10 | Put a few items in a normal chest near the core → Vaults tab → **Move into vaults** | the chest is emptied into vaults and glows |
+| B11 | (Valheim Plus) smelter with auto-fuel next to a vault holding coal and ore | the smelter takes from the vault; bars land in the vault |
 
 Write down the numbers that looked wrong, then say **"test done"**.

@@ -14,6 +14,12 @@
   materials for the selected piece or recipe (before: every chest near the core, every 3 seconds). Players building
   at the same core no longer pass all chests back and forth.
 - Stackable items of different styles (only from other mods) are now always stored in separate stacks.
+- **Vaults tab** in the core window: all vaults in range with tier, fill, filter and the next upgrade's materials,
+  Upgrade button per vault, click = the vault glows.
+- **Vaults first** when storing (config `VaultsFirst`, on by default), and a **Move into vaults** button that empties
+  your normal chests into vaults (following your filters) and makes the emptied chests glow.
+- Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and
+  quality level separately (before it could be too many or too few).
 
 ## 1.1.2
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.

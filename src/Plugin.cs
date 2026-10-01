@@ -94,6 +94,7 @@ namespace StorageCore
         public static ConfigEntry<bool> KeepFood;
         public static ConfigEntry<bool> KeepAmmo;
         public static ConfigEntry<bool> DepositIntoEmptyChests;
+        public static ConfigEntry<bool> VaultsFirst;
 
         // Crafting
         public static ConfigEntry<bool> VanillaStationsUseNetwork;
@@ -162,6 +163,8 @@ namespace StorageCore
             KeepAmmo = cfg.Bind("2 - Deposit", "AlwaysKeepAmmo", true, "Never deposit arrows, bolts and other ammo.");
             DepositIntoEmptyChests = cfg.Bind("2 - Deposit", "DepositIntoAnyChest", true,
                 "Smart stacking always fills chests that already hold the same item first. If this is on, leftovers go into any chest with free space; if off, leftovers stay in your inventory.");
+            VaultsFirst = cfg.Bind("2 - Deposit", "VaultsFirst", true,
+                "Storing prefers Rune Vaults: after chests filtered for the item, items go to vaults that hold it, then to vaults with room, and only then to normal chests.");
 
             VanillaStationsUseNetwork = cfg.Bind("3 - Crafting", "VanillaStationsUseNetwork", true,
                 "Normal crafting stations can use materials from the chests of a Storage Core when you stand inside its radius.");

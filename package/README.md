@@ -126,6 +126,13 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
 - **Nothing is lost**: a vault with items in it cannot be removed with the hammer (empty it first). Removing a vault
   gives back its build cost **and everything paid for its upgrades**. A destroyed vault leaves its items in crates.
+- **Vaults tab** in the core window: every vault in range with tier, fill, filter and the next upgrade's materials, an
+  **Upgrade** button per vault, and a click on a vault makes it glow (20 s).
+- **Vaults first**: storing prefers vaults – after the chests filtered for an item, it goes to vaults that already
+  hold it, then to vaults with room, and only then to normal chests (config `VaultsFirst`).
+- **Move into vaults** (Vaults tab): moves the contents of your normal chests into vaults with room in one click,
+  following your filters. The chests that are empty afterwards glow for 20 s, so you can find and remove them.
+- Works with Valheim Plus machines that pull from and deposit into nearby chests (smelters, kilns, fermenters ...).
 
 ## Fast, but fair
 
@@ -155,7 +162,7 @@ chests, whether stations and building use chest materials, and whether Repair al
 `BepInEx/config/StorageCore.cfg` (created after the first start). Keep lists and pins are stored per character in
 `BepInEx/config/StorageCore/`. The build menu entries can be hidden one by one (`BuildMenuObelisk`, `BuildMenuObelisk4m`,
 `BuildMenuClassic`, `BuildMenuVault`). Vault settings: `VaultBuildCost`, `VaultTiers` (one entry per tier from tier 2 on,
-`Slots=Item:Amount,Item:Amount@StationPrefab`, separated by `;`) and `VaultUpgradeKey` (default U).
+`Slots=Item:Amount,Item:Amount@StationPrefab`, separated by `;`), `VaultUpgradeKey` (default U) and `VaultsFirst`.
 
 ## Known limitations
 

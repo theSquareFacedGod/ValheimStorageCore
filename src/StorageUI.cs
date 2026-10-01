@@ -14,7 +14,7 @@ namespace StorageCore
         public static int ClosedFrame = -10;
         public static CoreBlock CurrentCore { get; private set; }
 
-        private enum Tab { Storage, Crafting, Upgrade }
+        private enum Tab { Storage, Crafting, Upgrade, Vaults }
         private enum SortMode { Name, Count, Type }
         internal enum Category { All, Materials, Smelter, Food, Weapons, Armor, Tools, Trophies, Misc }
         private static Category _category = Category.All;
@@ -39,7 +39,14 @@ namespace StorageCore
         // UI objects
         private static GameObject _root;
         private static Text _title, _info, _footer, _sortLabel, _stationsLabel;
-        private static Button _tabStorage, _tabCrafting, _tabUpgrade;
+        private static Button _tabStorage, _tabCrafting, _tabUpgrade, _tabVaults;
+        private static GameObject _vaultView;
+        private static RectTransform _vaultContent;
+        private static ScrollRect _vaultScroll;
+        private static Text _vaultsLabel;
+        private static readonly List<CraftRowView> VaultRows = new List<CraftRowView>();
+        private static List<Container> _vaults = new List<Container>();
+        private static readonly string[] TierMaterial = { "Timber", "Bronze", "Iron", "Silver", "Black metal", "Eitr", "Flametal" };
         private static SearchBox _search, _amount;
 
         private static bool TypingFocused => (_search != null && _search.Focused) || (_amount != null && _amount.Focused);
@@ -150,6 +157,7 @@ namespace StorageCore
             StorageCells.Clear();
             PlayerCells.Clear();
             CraftRows.Clear();
+            VaultRows.Clear();
             CategoryButtons.Clear();
             AmountLabels.Clear();
             Swatches.Clear();
@@ -338,14 +346,16 @@ namespace StorageCore
             ((RectTransform)close.transform).TopLeft(PanelW - 56, 12, 40, 40);
 
             // Tabs + search + sort
-            _tabStorage = UIFactory.Button(panel, "TabStorage", "Storage", 19, () => SelectTab(Tab.Storage), out _);
-            ((RectTransform)_tabStorage.transform).TopLeft(20, 62, 120, 38);
-            _tabCrafting = UIFactory.Button(panel, "TabCrafting", "Crafting", 19, () => SelectTab(Tab.Crafting), out _);
-            ((RectTransform)_tabCrafting.transform).TopLeft(146, 62, 120, 38);
-            _tabUpgrade = UIFactory.Button(panel, "TabUpgrade", "Upgrade", 19, () => SelectTab(Tab.Upgrade), out _);
-            ((RectTransform)_tabUpgrade.transform).TopLeft(272, 62, 120, 38);
+            _tabStorage = UIFactory.Button(panel, "TabStorage", "Storage", 18, () => SelectTab(Tab.Storage), out _);
+            ((RectTransform)_tabStorage.transform).TopLeft(20, 62, 96, 38);
+            _tabCrafting = UIFactory.Button(panel, "TabCrafting", "Crafting", 18, () => SelectTab(Tab.Crafting), out _);
+            ((RectTransform)_tabCrafting.transform).TopLeft(120, 62, 96, 38);
+            _tabUpgrade = UIFactory.Button(panel, "TabUpgrade", "Upgrade", 18, () => SelectTab(Tab.Upgrade), out _);
+            ((RectTransform)_tabUpgrade.transform).TopLeft(220, 62, 96, 38);
+            _tabVaults = UIFactory.Button(panel, "TabVaults", "Vaults", 18, () => SelectTab(Tab.Vaults), out _);
+            ((RectTransform)_tabVaults.transform).TopLeft(320, 62, 96, 38);
 
-            _search = TextBox(panel, "Search", 408, 330, "Click to search...  (right-click clears)");
+            _search = TextBox(panel, "Search", 424, 314, "Click to search...  (right-click clears)");
             _search.OnChanged = _ => { _dirty = true; ScrollTop(); };
 
             var sort = UIFactory.Button(panel, "Sort", "Sort: Name", 17, CycleSort, out _sortLabel);
@@ -406,6 +416,25 @@ namespace StorageCore
             vlg.childControlWidth = true;
             vlg.childForceExpandHeight = false;
             vlg.childForceExpandWidth = true;
+
+            // Left: Rune Vault list (no category row in this tab, so it starts higher)
+            var vaultHolder = UIFactory.Rect("VaultHolder", panel);
+            vaultHolder.TopLeft(20, bodyTop, leftW, bodyH);
+            _vaultView = vaultHolder.gameObject;
+            _vaultsLabel = UIFactory.Label(vaultHolder, "VaultInfo", "", 16, TextAnchor.MiddleLeft, UIFactory.TextDim);
+            _vaultsLabel.rectTransform.TopLeft(4, 0, leftW - 210, 32);
+            var moveIn = UIFactory.Button(vaultHolder, "MoveIntoVaults", "Move into vaults", 15, MoveIntoVaults, out _);
+            ((RectTransform)moveIn.transform).TopLeft(leftW - 200, 0, 200, 32);
+            _vaultContent = UIFactory.ScrollView(vaultHolder, "VaultList", out _vaultScroll);
+            ((RectTransform)_vaultScroll.transform).TopLeft(0, 38, leftW, bodyH - 38);
+            var vvlg = _vaultContent.gameObject.AddComponent<VerticalLayoutGroup>();
+            vvlg.spacing = 4;
+            vvlg.padding = new RectOffset(4, 16, 4, 4);
+            vvlg.childControlHeight = false;
+            vvlg.childControlWidth = true;
+            vvlg.childForceExpandHeight = false;
+            vvlg.childForceExpandWidth = true;
+            _vaultView.SetActive(false);
 
             // Right: player inventory
             float rightX = 20 + leftW + 16;
@@ -674,13 +703,15 @@ namespace StorageCore
         {
             _tab = tab;
             _storageView.SetActive(tab == Tab.Storage);
-            if (_categoryRow) _categoryRow.SetActive(true); // categories filter storage and crafting
+            if (_categoryRow) _categoryRow.SetActive(tab != Tab.Vaults); // categories filter storage and crafting
             if (_tidyButton) _tidyButton.SetActive(tab == Tab.Storage);
             HideTooltip();
-            _craftView.SetActive(tab != Tab.Storage);
+            _craftView.SetActive(tab == Tab.Crafting || tab == Tab.Upgrade);
+            if (_vaultView) _vaultView.SetActive(tab == Tab.Vaults);
             _tabStorage.GetComponent<Image>().color = tab == Tab.Storage ? UIFactory.ButtonActive : UIFactory.ButtonBg;
             _tabCrafting.GetComponent<Image>().color = tab == Tab.Crafting ? UIFactory.ButtonActive : UIFactory.ButtonBg;
             _tabUpgrade.GetComponent<Image>().color = tab == Tab.Upgrade ? UIFactory.ButtonActive : UIFactory.ButtonBg;
+            if (_tabVaults) _tabVaults.GetComponent<Image>().color = tab == Tab.Vaults ? UIFactory.ButtonActive : UIFactory.ButtonBg;
             _dirty = true;
             ScrollTop();
         }
@@ -716,6 +747,7 @@ namespace StorageCore
             _info.text = info;
 
             if (_tab == Tab.Storage) RefreshStorage();
+            else if (_tab == Tab.Vaults) RefreshVaults();
             else RefreshCrafting();
             RefreshPlayer();
         }
@@ -936,6 +968,109 @@ namespace StorageCore
                 row.Root.SetActive(true);
                 row.Set(_options[i]);
             }
+        }
+
+        // ------------------------------------------------------------------ vaults tab
+        private static void RefreshVaults()
+        {
+            var core = CurrentCore.transform.position;
+            _vaults = _net.All.Where(c => c != null && Vault.Is(c) && Util.GetZDO(c) != null).ToList(); // nearest first
+            int used = 0, total = 0;
+            foreach (var v in _vaults) { used += Vault.UsedSlots(v); total += Vault.TotalSlots(v); }
+            int others = _net.All.Count - _vaults.Count;
+            _vaultsLabel.text = _vaults.Count == 0
+                ? "No Rune Vaults in range - build some (Hammer → Crafting tab)."
+                : $"{_vaults.Count} vault{(_vaults.Count == 1 ? "" : "s")} • {used}/{total} slots • {others} other chest{(others == 1 ? "" : "s")}";
+
+            while (VaultRows.Count < _vaults.Count)
+            {
+                int index = VaultRows.Count;
+                var row = CraftRowView.Create(_vaultContent);
+                row.CraftButton.onClick.AddListener(() => OnVaultUpgrade(index));
+                row.Cell.OnClick = _ => OnVaultLocate(index);
+                row.Cell.OnEnter = () => OnVaultHover(index);
+                row.Cell.OnExit = () => { _hover = ""; };
+                VaultRows.Add(row);
+            }
+            var pinv = Player.m_localPlayer != null ? Player.m_localPlayer.GetInventory() : null;
+            bool free = Player.m_localPlayer != null && Player.m_localPlayer.NoCostCheat();
+            for (int i = 0; i < VaultRows.Count; i++)
+            {
+                var row = VaultRows[i];
+                if (i >= _vaults.Count) { row.Root.SetActive(false); continue; }
+                row.Root.SetActive(true);
+                var v = _vaults[i];
+                int tier = Vault.Tier(v);
+                string mat = TierMaterial[Mathf.Clamp(tier, 1, TierMaterial.Length) - 1];
+                int dist = Mathf.RoundToInt((v.transform.position - core).magnitude);
+                row.Icon.sprite = VaultPiece.Icon;
+                row.Icon.enabled = VaultPiece.Icon != null;
+                row.Name.text = $"{VaultPiece.DisplayName} · Tier {tier} ({mat})   {Vault.UsedSlots(v)}/{Vault.TotalSlots(v)} slots" +
+                                $"  <color=#8a7f6e>{dist} m</color>";
+
+                var filter = ChestFilter.Get(v);
+                string filterText = filter == null ? "" : $"<color=#ffd966>{ChestFilter.Describe(filter, 3)}</color>   ";
+                var next = VaultTiers.Get(tier + 1);
+                bool can = false;
+                string nextText;
+                if (next == null) nextText = "<color=#8a7f6e>Highest tier</color>";
+                else
+                {
+                    can = true;
+                    var parts = new List<string>();
+                    foreach (var kv in VaultTiers.Costs(next))
+                    {
+                        string n = kv.Key.m_itemData.m_shared.m_name;
+                        int have = (pinv != null ? InvUtil.CountByName(pinv, n) : 0) + _net.CountByName(n);
+                        if (have < kv.Value && !free) can = false;
+                        parts.Add($"<color={(have >= kv.Value || free ? "#bfe6a0" : "#ff8a6a")}>{Util.Localize(n)} {Util.ShortCount(have)}/{kv.Value}</color>");
+                    }
+                    var st = VaultTiers.StationPrefab(next);
+                    if (st != null)
+                    {
+                        bool near = CraftingStation.HaveBuildStationInRange(st.m_name, v.transform.position) != null;
+                        if (!near) can = false;
+                        parts.Add(near ? $"<color=#bfe6a0>{Util.Localize(st.m_name)} in range</color>"
+                                       : $"<color=#ff8a6a>needs a {Util.Localize(st.m_name)} near it</color>");
+                    }
+                    nextText = $"Next: Tier {next.Number} – " + string.Join("  ", parts.ToArray());
+                }
+                row.Reqs.text = filterText + nextText;
+                row.CraftLabel.text = next == null ? "Max" : can ? "Upgrade" : "—";
+                row.CraftButton.GetComponent<Image>().color = can ? UIFactory.ButtonActive : UIFactory.ButtonBg;
+            }
+        }
+
+        private static void OnVaultHover(int index)
+        {
+            if (index >= _vaults.Count) return;
+            _hover = $"<b>{VaultPiece.DisplayName}</b> tier {Vault.Tier(_vaults[index])}   <color=#a89c88>•   Click: show it (glows 20 s)   •   Upgrade: materials from your inventory and the chests</color>";
+        }
+
+        private static void OnVaultLocate(int index)
+        {
+            if (index >= _vaults.Count || _vaults[index] == null) return;
+            Locator.Highlight(new[] { _vaults[index] }, 20f);
+            SetStatus("The vault glows for 20 s");
+        }
+
+        private static void OnVaultUpgrade(int index)
+        {
+            Unfocus();
+            if (index >= _vaults.Count || _vaults[index] == null) return;
+            VaultTiers.TryUpgrade(_vaults[index], msg => { SetStatus(msg, 4f); _dirty = true; });
+        }
+
+        private static void MoveIntoVaults()
+        {
+            Run(null, (net, busy) =>
+            {
+                int moves = net.MoveIntoVaults(out var emptied);
+                if (emptied.Count > 0) Locator.Highlight(emptied, 20f);
+                SetStatus(moves == 0
+                    ? "Nothing to move: the vaults are full, or the chests' filters keep their items" + BusyNote(busy)
+                    : $"Moved {moves} stack{(moves == 1 ? "" : "s")} into vaults – {emptied.Count} chest{(emptied.Count == 1 ? " is" : "s are")} empty now and glow for 20 s" + BusyNote(busy), 6f);
+            });
         }
 
         // ------------------------------------------------------------------ interactions

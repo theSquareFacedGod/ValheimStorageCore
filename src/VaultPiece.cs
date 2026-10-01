@@ -18,6 +18,8 @@ namespace StorageCore
         public const int Tier1Rows = 2;
 
         private static GameObject _prefab;
+        /// <summary>The build-menu icon of the vault (also used in the core window's Vaults tab).</summary>
+        public static Sprite Icon => _prefab != null ? _prefab.GetComponent<Piece>()?.m_icon : null;
         private static bool _created;
         private static GameObject _holder;
 

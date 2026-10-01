@@ -36,9 +36,11 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 | S10 | Removal like the hammer does it: `WearNTear.Remove()` (single player = owner, so `RPC_Remove` → `Destroy(null, blockDrop: false)` → `Piece.DropResources` run at once) | ground drops near the vault = build cost + both upgrade costs, nothing more |
 | S11 | No-cost upgrade (`NoCostCheat` on for one upgrade on a second vault) | tier goes up, nothing removed, paid string unchanged, removal refunds only the build cost |
 | S13 | `InvUtil.MoveInto` a style-1 stack next to a half stack of style 0 (temporary inventory) | two stacks, styles kept apart (Valheim's public `AddItem(item, slot)` would merge them) |
+| S14 | Test network with its own chest + vault (both 10 Stone), deposit 20 Stone with VaultsFirst forced on (no config write) | vault 30, chest 10 |
+| S15 | Chest also gets 5 Wood, `MoveIntoVaults` | 2 stacks moved, chest empty and reported, vault 40 Stone / 5 Wood |
 | S12 | Cleanup + player inventory snapshot | all test objects gone, player inventory identical to the start |
 
-End: `[SelfTest] 14/14 passed` (S11b = removal of the no-cost vault, S13 = item styles stay apart), plus an on-screen message with the result.
+End: `[SelfTest] 16/16 passed` (S11b = removal of the no-cost vault, S13 = item styles, S14 = vaults first, S15 = Move into vaults), plus an on-screen message with the result.
 
 ## Code changes needed
 - `SelfTest.cs` (new): command registration, the steps as a coroutine on the plugin (`StartCoroutine`, waits a few

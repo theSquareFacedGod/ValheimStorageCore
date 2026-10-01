@@ -126,6 +126,7 @@ namespace StorageCore
 
             // S12: cleanup and the player's inventory
             VaultTiers.TestTableOverride = null;
+            StorageNetwork.TestVaultsFirstOverride = null;
             if (p != null) p.SetNoPlacementCost(noCost);
             int left = 0;
             foreach (var go in Created)
@@ -261,6 +262,36 @@ namespace StorageCore
             var st = styles.GetAllItems();
             bool s13 = movedA == 10 && movedB == 10 && st.Count == 2 && st.Any(i => i.m_variant == 0 && i.m_stack == 10) && st.Any(i => i.m_variant == 1 && i.m_stack == 10);
             Result("S13", s13, $"{st.Count} stack(s): {string.Join(", ", st.Select(i => $"style {i.m_variant} x{i.m_stack}").ToArray())} (expected style 0 x10, style 1 x10)");
+
+            // S14 storing prefers vaults: a normal chest and a vault both hold 10 Stone, 20 more Stone go into the vault.
+            // The test network holds only its own two containers (no core needed, the player's chests take no part).
+            var chestGo = Spawn(ZNetScene.instance.GetPrefab("piece_chest_wood"), spot + rot * new Vector3(-3.2f, 0, 0), rot, p);
+            var vault3Go = Spawn(vaultPrefab, spot + rot * new Vector3(-1.5f, 0, 0), rot, p);
+            yield return null; yield return null; yield return null;
+            var chest = chestGo.GetComponent<Container>();
+            var v3 = vault3Go.GetComponent<Container>();
+            var net = new StorageNetwork { Center = spot };
+            net.All.Add(chest);
+            net.All.Add(v3);
+            string stoneName = Make("Stone", 1).m_shared.m_name, woodName = Make("Wood", 1).m_shared.m_name;
+            chest.GetInventory().AddItem(Make("Stone", 10), new Vector2i(0, 0));
+            v3.GetInventory().AddItem(Make("Stone", 10), new Vector2i(0, 0));
+            var src = new Inventory("SelfTest", null, 8, 1);
+            src.AddItem(Make("Stone", 20));
+            StorageNetwork.TestVaultsFirstOverride = true;
+            int deposited = net.Deposit(src, src.GetAllItems()[0], 20);
+            int inVault = InvUtil.CountByName(v3.GetInventory(), stoneName, -1, false);
+            int inChest = InvUtil.CountByName(chest.GetInventory(), stoneName, -1, false);
+            Result("S14", deposited == 20 && inVault == 30 && inChest == 10 && src.NrOfItems() == 0,
+                $"stored {deposited}: vault {inVault} Stone (expected 30), chest {inChest} (expected 10)");
+
+            // S15 "Move into vaults": the chest (10 Stone + 5 Wood) is emptied into the vault, counts exact
+            chest.GetInventory().AddItem(Make("Wood", 5), new Vector2i(1, 0));
+            int moves = net.MoveIntoVaults(out var emptied);
+            StorageNetwork.TestVaultsFirstOverride = null;
+            int vStone = InvUtil.CountByName(v3.GetInventory(), stoneName, -1, false), vWood = InvUtil.CountByName(v3.GetInventory(), woodName, -1, false);
+            Result("S15", moves == 2 && chest.GetInventory().NrOfItems() == 0 && emptied.Contains(chest) && vStone == 40 && vWood == 5,
+                $"{moves} stacks moved (expected 2), chest now {chest.GetInventory().NrOfItems()} stacks, reported empty: {emptied.Contains(chest)}, vault {vStone} Stone / {vWood} Wood (expected 40 / 5)");
         }
 
         private static IEnumerator Upgrade(string step, Player p, Container vault, List<KeyValuePair<ItemDrop, int>> cost,
