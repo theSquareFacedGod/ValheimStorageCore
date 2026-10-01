@@ -14,6 +14,13 @@ namespace StorageCore
     internal static class VaultTiers
     {
         public const string PaidKey = "StorageCore_VaultPaid";
+        /// <summary>
+        /// Rows the vault was upgraded to. Stored on the vault because the tier table can differ between clients (the
+        /// server's table only arrives after spawning, a server without the mod syncs nothing, admins can edit it): a
+        /// grid sized from a smaller table would lose the items in the missing rows on the next save.
+        /// </summary>
+        public const string RowsKey = "StorageCore_VaultRows";
+        private const int MaxRows = 16;
 
         internal class Tier
         {
@@ -68,7 +75,7 @@ namespace StorageCore
                     int at = rest.IndexOf('@');
                     if (at >= 0) { station = rest.Substring(at + 1).Trim(); rest = rest.Substring(0, at); }
                     int rows = Mathf.Max(list[list.Count - 1].Rows, Mathf.CeilToInt(slots / (float)VaultPiece.Width)); // never shrink
-                    rows = Mathf.Min(rows, 16);
+                    rows = Mathf.Min(rows, MaxRows);
                     list.Add(new Tier { Number = list.Count + 1, Rows = rows, Cost = rest.Trim(), StationPrefab = string.IsNullOrEmpty(station) ? null : station });
                 }
                 catch (Exception e)
@@ -81,11 +88,17 @@ namespace StorageCore
         }
 
         // ------------------------------------------------------------------ grid size
-        /// <summary>Rows for this vault's tier (tiers above the table's end keep the biggest known size).</summary>
+        /// <summary>
+        /// Rows for this vault: its tier's rows in the table (tiers above the table's end keep the biggest known size),
+        /// but never fewer than the rows stored on the vault when it was upgraded.
+        /// </summary>
         public static int RowsFor(Container c)
         {
             int t = Mathf.Min(Vault.Tier(c), MaxTier);
-            return Get(t)?.Rows ?? VaultPiece.Tier1Rows;
+            int rows = Get(t)?.Rows ?? VaultPiece.Tier1Rows;
+            var zdo = Util.GetZDO(c);
+            int stored = zdo != null ? Mathf.Min(zdo.GetInt(RowsKey, 0), MaxRows) : 0;
+            return Mathf.Max(rows, stored);
         }
 
         /// <summary>
@@ -150,11 +163,22 @@ namespace StorageCore
             int tier = Vault.Tier(c);
             var next = Get(tier + 1);
             if (next == null) return "Highest tier";
-            if (NextTextCache.TryGetValue(next.Number, out var s)) return s;
+            int rows = RowsAfterUpgrade(c, next);
+            int key = next.Number * 100 + rows;
+            if (NextTextCache.TryGetValue(key, out var s)) return s;
             string st = next.StationPrefab != null ? $" - needs {StationName(next)} nearby" : "";
-            s = $"Tier {next.Number} ({next.Rows * VaultPiece.Width} slots): {CostText(next)}{st}";
-            NextTextCache[next.Number] = s;
+            s = $"Tier {next.Number} ({rows * VaultPiece.Width} slots): {CostText(next)}{st}";
+            NextTextCache[key] = s;
             return s;
+        }
+
+        /// <summary>Rows the vault has after upgrading to <paramref name="next"/>: a vault never shrinks, even if the table was made smaller.</summary>
+        private static int RowsAfterUpgrade(Container c, Tier next)
+        {
+            int now = RowsFor(c);
+            var inv = c != null ? c.GetInventory() : null;
+            if (inv != null) now = Mathf.Max(now, inv.GetHeight());
+            return Mathf.Max(now, next.Rows);
         }
 
         // ------------------------------------------------------------------ upgrade
@@ -237,8 +261,10 @@ namespace StorageCore
                     }
                 }
 
+                int rows = RowsAfterUpgrade(vault, next);
                 var zdo = Util.GetZDO(vault);
                 zdo.Set(Vault.TierKey, next.Number);
+                zdo.Set(RowsKey, rows);
                 if (!free && !string.IsNullOrEmpty(next.Cost))
                 {
                     string paid = zdo.GetString(PaidKey, "");
@@ -252,9 +278,9 @@ namespace StorageCore
                     fx?.Create(vault.transform.position + Vector3.up * 0.5f, Quaternion.identity);
                 }
                 catch { }
-                Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {next.Rows * VaultPiece.Width} slots, " +
+                Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {rows * VaultPiece.Width} slots, " +
                            (free ? "free (no-cost mode, nothing to refund)" : $"paid {next.Cost}"));
-                done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({next.Rows * VaultPiece.Width} slots)");
+                done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({rows * VaultPiece.Width} slots)");
             });
         }
 

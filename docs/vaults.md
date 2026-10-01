@@ -29,6 +29,11 @@ is removed, special cases for gear. Vaults stay normal Valheim containers.
   Everything existing works unchanged: `Registry`, `StorageNetwork`, filters/tags (L), exclude (K), Tidy, Refill,
   crafting from chests, `Ownership`, `Safety`.
 - Tier = ZDO int **`StorageCore_VaultTier`** (1–8, missing = 1). Width fixed at **8**, height = rows of the tier.
+- Rows = ZDO int **`StorageCore_VaultRows`**, written at every upgrade (missing = use the table). The grid is
+  `max(stored rows, table rows of the tier)`: the table can differ between clients (the server's table only arrives
+  after spawning, a server without the mod syncs nothing, admins can edit it), and a grid loaded smaller than saved
+  would lose the items in the missing rows on the next save. Rows and items travel in the same ZDO, so every client
+  sizes the vault correctly before any setting is read.
 - **In-place upgrade = only the ZDO tier and the grid height change.** Items keep their slots; nothing moves.
 - **Never shrink.** A tier's size may never go down (config validation: rows must not decrease from tier to tier;
   on load use `max(stored inventory extent, tier rows)`).
@@ -98,7 +103,7 @@ Steps:
    `FindClosestStationInRange` exist – **verify** semantics, e.g. station level).
 2. `Ownership.Use([vault] + chests holding the materials, ...)` – the vault must be owned by this client.
 3. Check and take materials (inventory first, then chests), wrapped in `Safety` like crafting.
-4. Set `StorageCore_VaultTier` = tier+1, append the paid materials to ZDO string **`StorageCore_VaultPaid`**
+4. Set `StorageCore_VaultTier` = tier+1 and `StorageCore_VaultRows` = the new row count, append the paid materials to ZDO string **`StorageCore_VaultPaid`**
    (e.g. `Bronze:4,FineWood:10;Iron:6,Stone:10`), grow the grid, save the container (`Util.ContainerSave`), update visuals,
    play a vanilla craft effect, message "Vault upgraded to tier 3 (32 slots)".
 5. No downgrades. No partial upgrades (all materials or nothing).
@@ -162,7 +167,8 @@ Steps:
 - Multiplayer: every client must have the same version (1.1.2 warns) and the same tier table (server-synced).
 - Mod removed: vault ZDOs stay in the world, contents unreachable until the mod is back (**unclear** exact behaviour;
   mention in README known limitations).
-- ZDO keys / prefab name fixed forever once released: `piece_storagevault`, `StorageCore_VaultTier`, `StorageCore_VaultPaid`.
+- ZDO keys / prefab name fixed forever once released: `piece_storagevault`, `StorageCore_VaultTier`, `StorageCore_VaultPaid`,
+  `StorageCore_VaultRows`.
 
 ## 11. Suggested phases (plan each with the user first)
 Status (2026-10-01, branch `vaults`): **phases 1 and 2 implemented and tested in single player** – build, panel,

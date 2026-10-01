@@ -175,20 +175,26 @@ namespace StorageCore
 
         private static PieceTable _table;
         private static float _checkAt = -1f;
-        private static bool _checked;
+        private static PlayerProfile _checkedProfile;
+        private static readonly System.Reflection.MethodInfo UpdateKnownRecipesList =
+            HarmonyLib.AccessTools.Method(typeof(Player), "UpdateKnownRecipesList");
 
         /// <summary>
         /// One log line ~15 s after spawning: is the vault in the hammer and does the player know it (Valheim only
         /// lists pieces whose station and materials the player has discovered)? Makes "I can't find it" reports clear.
+        /// Runs once per loaded character (a new profile object each time a character is loaded, not on respawn).
         /// </summary>
         public static void Tick()
         {
-            if (_checked || _prefab == null) return;
+            if (_prefab == null) return;
             var p = Player.m_localPlayer;
             if (p == null) { _checkAt = -1f; return; }
+            var profile = Game.instance != null ? Game.instance.GetPlayerProfile() : null;
+            if (profile == null || ReferenceEquals(profile, _checkedProfile)) return;
             if (_checkAt < 0f) { _checkAt = Time.time + 15f; return; }
             if (Time.time < _checkAt) return;
-            _checked = true;
+            _checkedProfile = profile;
+            _checkAt = -1f;
             try
             {
                 var piece = _prefab.GetComponent<Piece>();
@@ -206,8 +212,15 @@ namespace StorageCore
                 // knows workbench, wood and stone would not see the vault until picking something up. Check now.
                 if (inHammer && !known && station && missing.Count == 0)
                 {
-                    var m = HarmonyLib.AccessTools.Method(typeof(Player), "UpdateKnownRecipesList");
-                    if (m != null) { m.Invoke(p, null); Plugin.Log.LogInfo("Rune Vault: unlocked for this character"); }
+                    if (UpdateKnownRecipesList == null)
+                        Plugin.Log.LogWarning("Rune Vault: Player.UpdateKnownRecipesList not found - the vault appears once your inventory changes");
+                    else
+                    {
+                        UpdateKnownRecipesList.Invoke(p, null);
+                        Plugin.Log.LogInfo(p.IsRecipeKnown(piece.m_name)
+                            ? "Rune Vault: unlocked for this character"
+                            : "Rune Vault: not unlocked yet - it appears once Valheim checks again (e.g. when your inventory changes)");
+                    }
                 }
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Rune Vault check failed: {e.Message}"); }
