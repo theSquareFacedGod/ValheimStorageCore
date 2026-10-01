@@ -146,7 +146,8 @@ namespace StorageCore
                     : $"{left} object(s) not removed; inventory differences: {(diff == "" ? "none" : diff)}");
             }
             int total = _pass + _fail;
-            string summary = $"{_pass}/{total} passed" + (_fail > 0 ? $", {_fail} FAILED - see [SelfTest] lines in the log" : "");
+            string summary = $"{_pass}/{total} passed" + (_fail > 0 ? $", {_fail} FAILED - see [SelfTest] lines in the log" : "")
+                             + (noCost ? " (note: no-cost mode is still ON, as before the test - type 'nocost' to turn it off)" : "");
             Info("Result: " + summary);
             Util.Message("Storage Core self-test: " + summary, true);
             _running = false;
