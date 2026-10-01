@@ -48,6 +48,7 @@ namespace StorageCore
             get
             {
                 string raw = TestTableOverride ?? ConfigSync.VaultTiers;
+                if (string.IsNullOrWhiteSpace(raw)) raw = DefaultTable; // an emptied setting must not switch upgrades off
                 if (raw != _parsedFrom)
                 {
                     _parsedFrom = raw;
