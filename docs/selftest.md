@@ -1,4 +1,4 @@
-# Self-test plan – `storagecore_selftest` (not implemented yet)
+# Self-test plan – `storagecore_selftest`
 
 **Status (2026-10-01): implemented in `src/SelfTest.cs` (vault steps S1–S12, version A), compiles, not run in game yet. World name must contain "test" (decided), all steps run even after a FAIL (decided). Stops early only if S1 or S2 fail.**
 
