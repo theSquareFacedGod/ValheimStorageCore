@@ -85,8 +85,12 @@ namespace StorageCore
                 }
                 catch (Exception e)
                 {
-                    Plugin.Log.LogWarning($"VaultTiers: could not read '{part.Trim()}' ({e.Message}) - later tiers are ignored");
-                    break;
+                    // A half-read table would silently change or switch off upgrades; use the default instead.
+                    if (raw == DefaultTable) { Plugin.Log.LogError($"VaultTiers: default table unreadable ({e.Message})"); break; }
+                    Plugin.Log.LogWarning($"VaultTiers: could not read '{part.Trim()}' ({e.Message}) - using the default tier table instead. " +
+                                          "Check the VaultTiers line in StorageCore.cfg (it must start with 'VaultTiers =' only once).");
+                    Util.Message("Storage Core: the VaultTiers setting has an error - the default vault tiers are used (see log)");
+                    return Parse(DefaultTable);
                 }
             }
             return list;
