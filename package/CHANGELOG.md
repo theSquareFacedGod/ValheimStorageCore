@@ -20,9 +20,10 @@
 **Other changes and fixes**
 - New: a warning on screen and in the log when another player or the server has a different Storage Core version.
   Everyone needs the same version.
-- Multiplayer: while building or crafting at a station near a core, the mod now takes over only the chests that hold
-  materials for the selected piece or recipe (before: every chest near the core, every 3 seconds). Players building
-  at the same core no longer pass all chests back and forth.
+- Fixed (multiplayer): two players building or crafting at stations near the same core took the chests away from each
+  other every 3 seconds, so one of them often could not build ("missing requirements"). Now the build menu and stations
+  count every connected chest, and a chest is only taken over when you actually place or craft and need its materials.
+  If another player just used it, that one click is skipped ("place again" / "craft again") while it comes over.
 - Fixed: with `AlwaysKeepEquipped` off, **Deposit all** stored equipped items while you kept wearing them. They are now
   taken off first (and put back on if they do not fit).
 - Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and

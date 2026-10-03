@@ -10,18 +10,31 @@ namespace StorageCore
     /// Lets the vanilla crafting UI and building use materials stored in the chests of a nearby
     /// Storage Core. Only active inside specific game methods (requirement checks, resource
     /// consumption, requirement display) so other uses of the inventory are untouched.
+    ///
+    /// Multiplayer: only the client that holds a chest (its ZDO owner) may change it. The build menu and the station
+    /// lists count every connected chest nobody has open (StorageNetwork.Claimable), so two players at one core see the
+    /// same materials. Right before materials are used up, only chests this client holds count ("strict"): building
+    /// (TryPlacePiece_Prefix) and crafting (DoCrafting_StrictPrefix) take over the chests they still need and skip
+    /// that one click; the next click works. Nothing is ever built or crafted without its full cost. (Before, each
+    /// client re-claimed the chests every 3 s while building, and only counted chests it held: two players building at
+    /// one core kept taking the chests away from each other, and one of them could not build.)
     /// </summary>
     internal static class VanillaCrafting
     {
         private static int _scope;
         private static bool _suppress;
+        /// <summary>&gt; 0 right before materials are used up: count only chests this client holds.</summary>
+        private static int _strict;
+        /// <summary>The guards are patched: only then may other players' chests be counted (else they would build for free).</summary>
+        private static bool _guardBuild, _guardCraft;
 
         private static StorageNetwork _net;
         private static float _netTime = -10f;
         private static Dictionary<string, int> _counts;
         private static readonly Dictionary<string, int> QualityCounts = new Dictionary<string, int>();
         private static float _countsTime = -10f;
-        private static float _nextAcquire;
+
+        private const string Fetching = "Taking the materials from the Storage Core chests";
 
         /// <summary>Set while the Storage Core window crafts through Valheim's code: use exactly this network.</summary>
         internal static StorageNetwork Override;
@@ -61,6 +74,15 @@ namespace StorageCore
                 allOverloads: true);
 
             Patches.Patch(h, typeof(InventoryGui), "Show", postfix: Patches.Hm(typeof(VanillaCrafting), nameof(InventoryGui_Show_Postfix)), allOverloads: true, optional: true);
+
+            // Multiplayer: take over other players' chests right before their materials are used (see the class summary).
+            _guardBuild = Patches.Patch(h, typeof(Player), "TryPlacePiece", prefix: Patches.Hm(typeof(VanillaCrafting), nameof(TryPlacePiece_Prefix)),
+                filter: m => m.ReturnType == typeof(bool), optional: true);
+            _guardCraft = Patches.Patch(h, typeof(InventoryGui), "DoCrafting", prefix: Patches.Hm(typeof(VanillaCrafting), nameof(DoCrafting_StrictPrefix)),
+                finalizer: Patches.Hm(typeof(VanillaCrafting), nameof(DoCrafting_StrictFinalizer)), optional: true);
+            Patches.Patch(h, typeof(InventoryGui), "OnCraftPressed", postfix: Patches.Hm(typeof(VanillaCrafting), nameof(OnCraftPressed_Postfix)), optional: true);
+            if (!_guardBuild || !_guardCraft)
+                Plugin.Log.LogWarning("Building/crafting guard not available (game update?): only chests this client holds are counted.");
         }
 
         public static void ScopePrefix() => _scope++;
@@ -109,6 +131,150 @@ namespace StorageCore
             return net != null && net.All.Count > 0;
         }
 
+        /// <summary>
+        /// The chests whose materials count: only the ones this client holds right before materials are used up (and for
+        /// the Storage Core window, which claims its chests itself), else also the ones it can take over.
+        /// </summary>
+        private static IEnumerable<Container> Counted(StorageNetwork net)
+        {
+            if (_strict > 0 || Override != null) return net.Usable;
+            var p = Player.m_localPlayer;
+            bool guarded = p != null && p.InPlaceMode() ? _guardBuild : _guardCraft;
+            return guarded ? net.Claimable : net.Usable;
+        }
+
+        /// <summary>Building/station crafting uses the chests of a core here (the same rules as NetworkActive, without a scope).</summary>
+        private static bool ChestNetwork(Player p, bool building, out StorageNetwork net)
+        {
+            net = null;
+            if (p == null || Override != null || ModCompat.OtherCraftFromChest) return false;
+            if (building ? !ConfigSync.BuildingUsesNetwork : !ConfigSync.VanillaStationsUseNetwork) return false;
+            net = CurrentNet();
+            return net != null && net.All.Count > 0;
+        }
+
+        /// <summary>
+        /// Takes over the chests (held by another player right now) with the materials that the inventory and the chests
+        /// this client holds do not cover. Returns how many chests were asked for.
+        /// </summary>
+        private static int ClaimMissing(Player p, StorageNetwork net, Piece.Requirement[] reqs, int quality, int multiplier,
+            bool onlyOne, CraftingStation station, string label)
+        {
+            if (p == null || net == null || reqs == null) return 0;
+            var inv = p.GetInventory();
+            var held = net.Usable.ToList();
+            var lacking = new HashSet<string>();
+            bool oneEnough = false;
+            foreach (var r in reqs)
+            {
+                if (!Consumed(r, station)) continue;
+                int need = r.GetAmount(quality) * Mathf.Max(1, multiplier);
+                if (need <= 0) continue;
+                string n = r.m_resItem.m_itemData.m_shared.m_name;
+                int have = InvUtil.CountByName(inv, n, -1, true, matchWorldLevel: true) + StorageNetwork.CountByName(held, n, -1, true);
+                if (have >= need) oneEnough = true;
+                else lacking.Add(n);
+            }
+            if (lacking.Count == 0 || (onlyOne && oneEnough)) return 0;
+            var todo = net.Claimable
+                .Where(c => !Util.IsOwner(c) && !Ownership.IsPending(c) && c.GetInventory().GetAllItems().Any(i => lacking.Contains(i.m_shared.m_name)))
+                .ToList();
+            if (todo.Count == 0) return 0;
+            Diagnostics.Log($"[Ownership] {Util.Localize(label)}: taking over {todo.Count} chest(s) with its materials from another player");
+            Ownership.Acquire(todo, Invalidate);
+            return todo.Count;
+        }
+
+        /// <summary>
+        /// Building: Valheim checks the materials (counting other players' chests too, see Counted) and then places the
+        /// piece and uses them up. Here, in between, the check is repeated with only the chests this client holds; if
+        /// that is not enough, the missing chests are taken over and this click is skipped - the next one builds.
+        /// </summary>
+        public static bool TryPlacePiece_Prefix(Player __instance, Piece piece, ref bool __result)
+        {
+            try
+            {
+                if (__instance != Player.m_localPlayer || piece == null || __instance.NoCostCheat()) return true;
+                if (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(piece.FreeBuildKey())) return true;
+                if (!ChestNetwork(__instance, true, out var net)) return true;
+                bool enough;
+                _strict++;
+                try { enough = __instance.HaveRequirements(piece, Player.RequirementMode.CanBuild); }
+                finally { _strict--; }
+                if (enough) return true;
+                ClaimMissing(__instance, net, piece.m_resources, 0, 1, false, null, piece.m_name);
+                Util.Message(Fetching + " - place again", true);
+                __result = false;
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError(e);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Crafting at a station: inside DoCrafting only chests this client holds count, so Valheim's own check there
+        /// refuses a craft whose materials sit in another player's chest. Those chests are taken over (usually already
+        /// when Craft was pressed, see OnCraftPressed_Postfix) and the player is told to craft again.
+        /// </summary>
+        public static void DoCrafting_StrictPrefix(InventoryGui __instance, Player player)
+        {
+            _strict++;
+            try
+            {
+                if (player == null || player != Player.m_localPlayer || Override != null || VanillaBridge.CraftRecipe == null) return;
+                if (player.NoCostCheat() || (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(GlobalKeys.NoCraftCost))) return;
+                if (!ChestNetwork(player, false, out var net)) return;
+                var recipe = VanillaBridge.CraftRecipe.GetValue(__instance) as Recipe;
+                if (recipe == null) return;
+                CraftAmounts(__instance, out var upgrade, out int quality, out int multiplier);
+                if (player.HaveRequirements(recipe, false, quality, multiplier)) return; // enough in the chests this client holds
+                bool withOthers;
+                _strict--;
+                try { withOthers = player.HaveRequirements(recipe, false, quality, multiplier); }
+                finally { _strict++; }
+                if (!withOthers) return; // not enough anywhere: Valheim refuses as usual
+                ClaimMissing(player, net, recipe.m_resources, quality, multiplier, recipe.m_requireOnlyOneIngredient,
+                    player.GetCurrentCraftingStation(), recipe.name);
+                Util.Message(Fetching + " - craft again", true);
+            }
+            catch (Exception e) { Plugin.Log.LogError(e); }
+        }
+
+        public static Exception DoCrafting_StrictFinalizer(Exception __exception)
+        {
+            if (_strict > 0) _strict--;
+            return __exception;
+        }
+
+        /// <summary>Craft pressed at a station: take over the chests the craft still needs while the crafting animation runs.</summary>
+        public static void OnCraftPressed_Postfix(InventoryGui __instance)
+        {
+            try
+            {
+                var p = Player.m_localPlayer;
+                if (p == null || p.NoCostCheat() || VanillaBridge.CraftRecipe == null) return;
+                if (!ChestNetwork(p, false, out var net)) return;
+                var recipe = VanillaBridge.CraftRecipe.GetValue(__instance) as Recipe;
+                if (recipe == null) return;
+                CraftAmounts(__instance, out _, out int quality, out int multiplier);
+                ClaimMissing(p, net, recipe.m_resources, quality, multiplier, recipe.m_requireOnlyOneIngredient,
+                    p.GetCurrentCraftingStation(), recipe.name);
+            }
+            catch (Exception e) { Plugin.Log.LogDebug(e); }
+        }
+
+        /// <summary>Quality and amount of the craft Valheim is running (same as InventoryGui.DoCrafting works them out).</summary>
+        private static void CraftAmounts(InventoryGui gui, out ItemDrop.ItemData upgrade, out int quality, out int multiplier)
+        {
+            upgrade = VanillaBridge.CraftUpgradeItem?.GetValue(gui) as ItemDrop.ItemData;
+            quality = upgrade == null ? 1 : upgrade.m_quality + 1;
+            bool multi = VanillaBridge.MultiCrafting?.GetValue(gui) is bool b && b;
+            multiplier = multi && VanillaBridge.MultiCraftAmount?.GetValue(gui) is int m ? Mathf.Max(1, m) : 1;
+        }
+
         /// <summary>Debug: Valheim takes building/crafting materials, but not from the chests - say why.</summary>
         private static void LogWhyNoNetwork(string name, int amount)
         {
@@ -135,7 +301,7 @@ namespace StorageCore
             if (_counts == null || Time.time - _countsTime > 0.25f)
             {
                 _countsTime = Time.time;
-                _counts = net.CountsByName(matchWorldLevel: true);
+                _counts = StorageNetwork.CountsByName(Counted(net), matchWorldLevel: true);
                 QualityCounts.Clear();
             }
             return _counts;
@@ -149,6 +315,12 @@ namespace StorageCore
             try
             {
                 if (name == null || !IsPlayerInventory(__instance) || !NetworkActive(out var net)) return;
+                if (_strict > 0 || Override != null)
+                {
+                    // Right before materials are used up: exactly what this client can take (not cached).
+                    __result += StorageNetwork.CountByName(net.Usable, name, quality, matchWorldLevel);
+                    return;
+                }
                 var counts = Counts(net);
                 if (quality >= 0 || !matchWorldLevel)
                 {
@@ -156,7 +328,7 @@ namespace StorageCore
                     string key = name + "|" + quality + "|" + matchWorldLevel;
                     if (!QualityCounts.TryGetValue(key, out int qn))
                     {
-                        qn = counts.ContainsKey(name) || !matchWorldLevel ? net.CountByName(name, quality, matchWorldLevel) : 0;
+                        qn = counts.ContainsKey(name) || !matchWorldLevel ? StorageNetwork.CountByName(Counted(net), name, quality, matchWorldLevel) : 0;
                         QualityCounts[key] = qn;
                     }
                     __result += qn;
@@ -186,7 +358,7 @@ namespace StorageCore
                 finally { _suppress = false; }
                 int fromNet;
                 if (ModConfig.UseInventoryFirst.Value) fromNet = Mathf.Max(0, amount - inPlayer);
-                else fromNet = Mathf.Min(amount, net.CountByName(name, quality, worldLevelBased));
+                else fromNet = Mathf.Min(amount, StorageNetwork.CountByName(net.Usable, name, quality, worldLevelBased));
 
                 int removed = 0;
                 if (fromNet > 0)
@@ -246,7 +418,7 @@ namespace StorageCore
 
         private static ItemDrop.ItemData FindInNetwork(StorageNetwork net, string name, int quality)
         {
-            foreach (var c in net.Usable)
+            foreach (var c in Counted(net)) // the same chests the counts came from
                 foreach (var it in c.GetInventory().GetAllItems())
                     if (it.m_shared.m_name == name && (quality < 0 || it.m_quality == quality) && InvUtil.WorldLevelOk(it)) return it;
             return null;
@@ -444,10 +616,9 @@ namespace StorageCore
         }
 
         /// <summary>
-        /// Takes over (from other players) only the chests that hold materials of the selected build piece or recipe,
-        /// right when the selection changes and then every 3 s. Before 1.2.0 every chest near the core was claimed every
-        /// 3 s while building or crafting, so two players building at the same core kept passing all chests back and
-        /// forth (network traffic for nothing). Single player: everything is owned already, nothing happens.
+        /// When the selected build piece or recipe changes: take over the chests (from other players) with the materials
+        /// it still lacks, so the first click usually works at once. Only then - chests do not move between players while
+        /// nobody builds or crafts (see the class summary). Single player: everything is held already, nothing happens.
         /// </summary>
         private static void AcquireNearby(bool force)
         {
@@ -456,28 +627,20 @@ namespace StorageCore
             if (!force && Time.time < _nextSelectionCheck) return; // reading the selection uses reflection: 4x a second is enough
             _nextSelectionCheck = Time.time + 0.25f;
             var what = Selected(p, out var reqs, out var label);
-            bool changed = !ReferenceEquals(what, _lastWanted);
-            if (!force && !changed && Time.time < _nextAcquire) return;
+            if (!force && ReferenceEquals(what, _lastWanted)) return;
             _lastWanted = what;
-            _nextAcquire = Time.time + 3f;
-            if (reqs == null || reqs.Length == 0) return;
-            var names = new HashSet<string>();
-            foreach (var r in reqs)
-                if (r != null && r.m_resItem != null) names.Add(r.m_resItem.m_itemData.m_shared.m_name);
-            if (names.Count == 0) return;
-            var net = StorageNetwork.ForPosition(p.transform.position);
-            if (net == null) return;
-            net.ViewAll = true; // also look into chests other players own right now
-            var todo = net.HoldingAny(names)
-                .Where(c => !Util.IsOwner(c) && !Ownership.IsPending(c) && !Ownership.RecentlyDenied(c)).ToList();
-            if (todo.Count == 0) return;
-            Diagnostics.Log($"[Ownership] {Util.Localize(label)}: claiming {todo.Count} chest(s) with its materials");
-            Ownership.Acquire(todo, Invalidate);
+            if (reqs == null || reqs.Length == 0 || p.NoCostCheat()) return;
+            bool building = p.InPlaceMode();
+            if (!ChestNetwork(p, building, out var net)) return;
+            var recipe = what as Recipe;
+            ClaimMissing(p, net, reqs, building ? 0 : 1, 1, recipe != null && recipe.m_requireOnlyOneIngredient,
+                building ? null : p.GetCurrentCraftingStation(), label);
         }
 
         public static void Update()
         {
             _scope = 0; // never leaks across frames
+            _strict = 0;
             var p = Player.m_localPlayer;
             if (p == null || StorageUI.IsOpen) return;
             bool crafting = ConfigSync.VanillaStationsUseNetwork && InventoryGui.IsVisible() && p.GetCurrentCraftingStation() != null;

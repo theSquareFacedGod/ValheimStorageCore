@@ -1,7 +1,7 @@
 # Multiplayer test plan – Storage Core 1.2.0
 
 Two players: **You** (host – you start the world) and **Friend** (joins).
-The mod tests itself: one command each, about **1 minute**, then 4 short things to look at. About 10 minutes in total.
+The mod tests itself: one command each, about **1 minute**, then 5 short things to look at. About 10 minutes in total.
 Only **your** log is needed – your friend sends nothing.
 
 ---
@@ -40,7 +40,7 @@ removing a vault the friend owns + refund (MP11), everything cleaned up (MP12).
 
 ---
 
-## Look at it yourselves (4 checks)
+## Look at it yourselves (5 checks)
 
 Build next to each other: **1 Storage Core**, **1 normal chest**, **1 Rune Vault**. Put some wood and stone into the chest.
 No-cost mode must be **off** for L3 (type `nocost` in the console if you turned it on).
@@ -49,10 +49,14 @@ No-cost mode must be **off** for L3 (type `nocost` in the console if you turned 
 |---|---|---|
 | L1 | You change the core's **colour dots** | Friend sees the obelisk **and** the vault change colour |
 | L2 | Both open the **same core** (E) and take / store a few items at the same time | the other window updates within ~1 s, nothing disappears or doubles |
-| L3 | Both build a few wood floors next to each other in the core's range (materials not in your inventories) | both can build, materials come out of the chest |
-| L4 | Friend: store something in the vault (core window), then **E** on the vault, then try to remove it with the hammer | E opens the vault panel; removing is refused: *"Empty the Rune Vault first"* |
+| L3 | Both build ~10 wood floors next to each other in the core's range, at the same time (no wood in your inventories) | both can build, the wood comes out of the chest. Sometimes a click says *"Taking the materials from the Storage Core chests - place again"* (the other player just used the chest) - the next click builds |
+| L4 | Friend: store something in the vault (core window), then **E** on the vault, then try to remove it with the hammer | E opens the vault panel; removing is refused: Valheim's *"can't remove this right now"* in the middle, *"Empty the Rune Vault first"* top left |
+| L5 | Both stand at the workbench and craft a few wooden items (e.g. clubs) with wood only in the chest | both can craft; sometimes *"... - craft again"* |
+
+**Tip:** turn on `LogEveryTransfer = true` in `StorageCore.cfg` on **both** PCs for this test. If something goes wrong,
+your friend's `LogOutput.log` then shows why (send it over, it goes into the `logs` folder, which is never uploaded).
 
 ---
 
 ## When you are done
-Tell Claude **"mp test done"** plus the numbers (L1–L4) that looked wrong. Claude reads your log.
+Tell Claude **"mp test done"** plus the numbers (L1–L5) that looked wrong. Claude reads your log.

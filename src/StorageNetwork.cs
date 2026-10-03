@@ -38,6 +38,15 @@ namespace StorageCore
         /// <summary>Chests whose contents are shown and counted.</summary>
         public IEnumerable<Container> Readable => ViewAll ? All.Where(c => c != null && Util.GetZDO(c) != null) : Usable;
 
+        /// <summary>
+        /// Chests this client can use now or after taking them over: its own (not open in a chest window) and the ones
+        /// another player holds right now but nobody has open (or refused a moment ago). Building and station crafting
+        /// count these, so both players at one core see the same materials; the chests are taken over right before the
+        /// materials are used, and only chests this client holds are ever changed.
+        /// </summary>
+        public IEnumerable<Container> Claimable => All.Where(c => c != null && Util.GetZDO(c) != null &&
+            (Util.IsOwner(c) ? !c.IsInUse() : !OpenByOthers(c) && !Ownership.RecentlyDenied(c)));
+
         /// <summary>Chests another player has open in the normal chest window.</summary>
         public int BusyCount => All.Count(c => c == null || OpenByOthers(c));
 
@@ -260,17 +269,22 @@ namespace StorageCore
         }
 
         /// <param name="matchWorldLevel">Only items Valheim's crafting accepts (world level, see InvUtil.WorldLevelOk).</param>
-        public int CountByName(string name, int quality = -1, bool matchWorldLevel = false)
+        public int CountByName(string name, int quality = -1, bool matchWorldLevel = false) =>
+            CountByName(Readable, name, quality, matchWorldLevel);
+
+        public static int CountByName(IEnumerable<Container> chests, string name, int quality, bool matchWorldLevel)
         {
             int n = 0;
-            foreach (var c in Readable) n += InvUtil.CountByName(c.GetInventory(), name, quality, false, matchWorldLevel);
+            foreach (var c in chests) n += InvUtil.CountByName(c.GetInventory(), name, quality, false, matchWorldLevel);
             return n;
         }
 
-        public Dictionary<string, int> CountsByName(bool matchWorldLevel = false)
+        public Dictionary<string, int> CountsByName(bool matchWorldLevel = false) => CountsByName(Readable, matchWorldLevel);
+
+        public static Dictionary<string, int> CountsByName(IEnumerable<Container> chests, bool matchWorldLevel)
         {
             var d = new Dictionary<string, int>();
-            foreach (var c in Readable)
+            foreach (var c in chests)
                 foreach (var it in c.GetInventory().GetAllItems())
                 {
                     if (matchWorldLevel && !InvUtil.WorldLevelOk(it)) continue;

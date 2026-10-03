@@ -152,6 +152,9 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   Opening the core window locks nothing: everyone sees the chests live, several players can use the same core, and
   chests can still be opened normally. A chest is only claimed for the moment items move (plus one second). Chests that
   someone has open in the normal chest window are skipped until they are free.
+- **Building together**: several players can build and craft from the same core's chests at the same time. If the
+  materials are in a chest another player just used, that one click is skipped ("place again" / "craft again") while
+  the chest comes over - the next click works.
 
 ## Multiplayer
 
