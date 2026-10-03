@@ -25,10 +25,10 @@ Stand next to each other on **flat, open ground** (the test builds 5 things in a
 
 ## T – Automatic test (1 minute)
 
-| Who | Type in the console (F5) |
+| Who | Type |
 |---|---|
-| Friend | `storagecore_mptest join` |
-| You | `devcommands` then `storagecore_mptest run` |
+| Friend | open the chat (Enter) and type `/storagecore_mptest join` – no console or devcommands needed |
+| You | console (F5): `devcommands`, then `storagecore_mptest run` |
 
 **Look for:** at the end, a message in the middle of your screen: **"Storage Core MP test: 12/12 passed"**.
 Your friend sees *"version mismatch … 0.0.0-mptest"* during the test – that is part of the test (expected).
@@ -43,6 +43,7 @@ removing a vault the friend owns + refund (MP11), everything cleaned up (MP12).
 ## Look at it yourselves (4 checks)
 
 Build next to each other: **1 Storage Core**, **1 normal chest**, **1 Rune Vault**. Put some wood and stone into the chest.
+No-cost mode must be **off** for L3 (type `nocost` in the console if you turned it on).
 
 | # | Do | Look for |
 |---|---|---|
