@@ -46,8 +46,9 @@ namespace StorageCore
                 }
                 foreach (var p in _prefabs)
                     if (p != null && !prefabs.Contains(p)) prefabs.Add(p);
-                // A new world/server starts with the local cost; the server's cost arrives after joining.
+                // A new world/server starts with the local cost and radius; the server's values arrive after joining.
                 ApplyBuildCost(ConfigSync.BuildCost, prefabs);
+                ApplyRadius(ConfigSync.CoreRadius);
                 AddToTool(prefabs, "Hammer");
             }
             catch (Exception e)

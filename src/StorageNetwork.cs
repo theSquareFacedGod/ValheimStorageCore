@@ -115,8 +115,8 @@ namespace StorageCore
                             .ThenByDescending(v => InvUtil.CountByName(v.GetInventory(), it.m_shared.m_name, -1, false))
                             .ToList();
                         if (targets.Count == 0) continue;
-                        var match = Safety.ByGroup(InvUtil.GroupKey(it));
                         var sample = it.Clone();
+                        var match = Safety.Same(sample);
                         int before = Safety.Count(null, usable, match);
                         int left = it.m_stack;
                         batch.Touch(src);
@@ -143,7 +143,7 @@ namespace StorageCore
 
         /// <summary>Chests that (as far as this client knows) hold items of the group.</summary>
         public List<Container> Holding(string groupKey) =>
-            Readable.Where(c => c.GetInventory().GetAllItems().Any(i => InvUtil.GroupKey(i) == groupKey)).ToList();
+            Readable.Where(c => c.GetInventory().GetAllItems().Any(i => InvUtil.InGroup(i, groupKey))).ToList();
 
         // ------------------------------------------------------------------ building
         // What a chest is never changes, so the (slow) component lookups are done once per chest.
@@ -321,7 +321,7 @@ namespace StorageCore
             {
                 Util.RefreshContainer(c);
                 foreach (var it in c.GetInventory().GetAllItems())
-                    if (InvUtil.GroupKey(it) == groupKey)
+                    if (InvUtil.InGroup(it, groupKey))
                         sources.Add(new KeyValuePair<Container, ItemDrop.ItemData>(c, it));
             }
             if (sources.Count == 0) return 0;
@@ -497,8 +497,8 @@ namespace StorageCore
                             // Move only into a chest that fits the item better than the one it is in now.
                             if (Spec(home, it) <= Spec(src, it)) continue;
                             if (InvUtil.FreeSpaceFor(home.GetInventory(), it) <= 0) continue;
-                            var match = Safety.ByGroup(InvUtil.GroupKey(it));
                             var sample = it.Clone();
+                            var match = Safety.Same(sample);
                             int before = Safety.Count(null, usable, match);
                             batch.Touch(home);
                             batch.Touch(src);
@@ -520,7 +520,7 @@ namespace StorageCore
                     foreach (var it in c.GetInventory().GetAllItems())
                     {
                         if (it.m_shared.m_maxStackSize <= 1 || it.m_stack >= it.m_shared.m_maxStackSize) continue;
-                        string key = it.m_shared.m_name + "|" + it.m_quality + "|" + it.m_worldLevel;
+                        string key = InvUtil.GroupKey(it); // same style only, like every other move (see InvUtil.Mergeable)
                         if (!groups.TryGetValue(key, out var list)) groups[key] = list = new List<KeyValuePair<Container, ItemDrop.ItemData>>();
                         list.Add(new KeyValuePair<Container, ItemDrop.ItemData>(c, it));
                     }
@@ -529,10 +529,8 @@ namespace StorageCore
                 {
                     if (g.Count < 2) continue;
                     var first = g[0].Value;
-                    string name = first.m_shared.m_name;
-                    int quality = first.m_quality, world = first.m_worldLevel;
-                    Func<ItemDrop.ItemData, bool> match = it => it.m_shared.m_name == name && it.m_quality == quality && it.m_worldLevel == world;
                     var sample = first.Clone();
+                    var match = Safety.Same(sample);
                     int before = Safety.Count(null, usable, match);
 
                     // 0 = filtered chest for this item, 1 = no filter, 2 = filtered for other items (only ever a source)
@@ -614,7 +612,7 @@ namespace StorageCore
                     var sources = new List<KeyValuePair<Container, ItemDrop.ItemData>>();
                     foreach (var c in usable)
                         foreach (var it in c.GetInventory().GetAllItems())
-                            if (InvUtil.GroupKey(it) == key)
+                            if (InvUtil.InGroup(it, key))
                                 sources.Add(new KeyValuePair<Container, ItemDrop.ItemData>(c, it));
                     if (sources.Count == 0) continue;
                     sources.Sort((a, b) => a.Value.m_stack.CompareTo(b.Value.m_stack));

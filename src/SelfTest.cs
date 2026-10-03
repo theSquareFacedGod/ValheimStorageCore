@@ -69,6 +69,8 @@ namespace StorageCore
             string world = ZNet.instance.GetWorldName() ?? "";
             if (world.IndexOf("test", StringComparison.OrdinalIgnoreCase) < 0)
                 return $"the world name '{world}' does not contain 'test' (protects your real worlds).";
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(GlobalKeys.NoBuildCost))
+                return "the world has 'No build cost' on (upgrades are free there, the test checks real costs).";
             if (InvUtil.EmptySlots(p.GetInventory()) < 4) return "make 4 free slots in your inventory.";
             if (Registry.CoresCovering(Spot(p)).Count > 0) return "stand somewhere without a Storage Core in range (its chests would take part).";
             return null;

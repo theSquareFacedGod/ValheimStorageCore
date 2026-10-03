@@ -22,6 +22,18 @@ namespace StorageCore
             return i.m_shared.m_name + "|" + i.m_quality + "|" + i.m_variant + "|" + i.m_worldLevel;
         }
 
+        /// <summary>
+        /// GroupKey(i) == key, but the key string is only built for items with the right name: searching all chests for
+        /// one item type no longer creates a string for every item.
+        /// </summary>
+        public static bool InGroup(ItemDrop.ItemData i, string key)
+        {
+            string name = i.m_shared.m_name ?? "";
+            if (key == null || key.Length <= name.Length || key[name.Length] != '|' ||
+                string.CompareOrdinal(key, 0, name, 0, name.Length) != 0) return false;
+            return GroupKey(i) == key;
+        }
+
         private static bool[,] Occupancy(Inventory inv)
         {
             int w = inv.GetWidth(), h = inv.GetHeight();

@@ -52,6 +52,7 @@ namespace StorageCore
                 carved = Lit(Textures.Stone(), Color.white * Mathf.Clamp01(bright * 0.72f), 1.25f);
             }
             var darkIron = Lit(Textures.Iron(), new Color(0.55f, 0.55f, 0.6f), 1f);
+            NoShadow.Add(darkIron); // only the thin bars beside the rune strip
             _emissiveShader = standard;
             var glowMat = Emissive(glow, 0f, 2.2f);
             var runeGlowMat = Emissive(glow, 0f, 1.5f);
@@ -106,6 +107,7 @@ namespace StorageCore
             for (int t = 0; t < looks.Length; t++)
             {
                 var look = looks[t];
+                NoShadow.Add(look.Rivet);
                 var g = new GameObject("Tier" + (t + 1));
                 g.layer = layer;
                 g.transform.SetParent(tierParts.transform, false);
@@ -153,6 +155,9 @@ namespace StorageCore
                 CombineStatic(groups[t], null);
                 groups[t].SetActive(t == 0); // a new vault is tier 1
             }
+
+            // 1 m block; hidden below 0.8 % of the screen height (~100 m). The inactive tier looks are included.
+            AddCulling(root, model, VaultSize, new Vector3(0, VaultHalf, 0), 0.008f);
         }
 
         /// <summary>What the metal work of each tier is made of (bands, rivets, corner brackets, glow).</summary>
@@ -170,12 +175,13 @@ namespace StorageCore
             var flametal = Metal(1.35f, 0.62f, 0.34f);
             return new[]
             {
-                new TierLook { Band = wood, Rivet = iron, Brackets = false },                                          // 1 timber
+                new TierLook { Band = wood, Rivet = Metal(1f, 1f, 1f), Brackets = false },                             // 1 timber (own rivets: tier 3's iron bands keep their shadow)
                 new TierLook { Band = bronze, Rivet = Metal(1.4f, 0.95f, 0.5f), Brackets = true },                      // 2 bronze
                 new TierLook { Band = iron, Rivet = ironRivet, Brackets = true },                                       // 3 iron
                 new TierLook { Band = silver, Rivet = Metal(1.8f, 1.85f, 1.95f), Brackets = true },                     // 4 silver
                 new TierLook { Band = black, Rivet = Metal(0.55f, 0.55f, 0.6f), Brackets = true },                     // 5 black metal
-                new TierLook { Band = marble, Rivet = black, Brackets = true, Accent = Emissive(new Color(0.62f, 0.36f, 1f), 0f, 2.2f) }, // 6 eitr
+                // own rivet material (same colour as tier 5's bands): rivets cast no shadow, the bands do
+                new TierLook { Band = marble, Rivet = Metal(0.34f, 0.34f, 0.38f), Brackets = true, Accent = Emissive(new Color(0.62f, 0.36f, 1f), 0f, 2.2f) }, // 6 eitr
                 new TierLook { Band = flametal, Rivet = Metal(1.5f, 0.8f, 0.45f), Brackets = true, Accent = Emissive(new Color(1f, 0.45f, 0.12f), 0f, 2.4f) }, // 7 flametal
             };
         }

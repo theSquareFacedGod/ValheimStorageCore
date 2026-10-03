@@ -9,6 +9,7 @@ namespace StorageCore
     internal static class Registry
     {
         public const string ExcludedKey = "StorageCore_Excluded";
+        private static readonly int ExcludedHash = ExcludedKey.GetStableHashCode(); // read for every chest of every network
 
         public static readonly HashSet<Container> Containers = new HashSet<Container>();
         public static readonly List<CoreBlock> Cores = new List<CoreBlock>();
@@ -35,7 +36,7 @@ namespace StorageCore
         public static bool IsExcluded(Container c)
         {
             var zdo = Util.GetZDO(c);
-            return zdo != null && zdo.GetBool(ExcludedKey, false);
+            return zdo != null && zdo.GetBool(ExcludedHash, false);
         }
 
         public static void Container_GetHoverText_Postfix(Container __instance, ref string __result)
@@ -108,10 +109,11 @@ namespace StorageCore
     internal class ContainerTracker : MonoBehaviour
     {
         public Container Container;
+        // Only this chest: scanning all chests on every destroy made unloading a big base (or logging out) slow.
+        // Everything that walks the set skips destroyed chests anyway.
         private void OnDestroy()
         {
             if (Container != null) Registry.Containers.Remove(Container);
-            Registry.Containers.RemoveWhere(c => c == null);
         }
     }
 }

@@ -27,16 +27,22 @@ namespace StorageCore
             try { Directory.CreateDirectory(Dir); } catch { }
         }
 
+        // The storage grid asks for every item on every refresh: the file key is worked out once per character.
+        private static PlayerProfile _keyProfile;
+        private static string _key;
+
         private static string CharacterKey()
         {
+            PlayerProfile profile = null;
+            try { profile = Game.instance != null ? Game.instance.GetPlayerProfile() : null; }
+            catch { }
+            if (_key != null && ReferenceEquals(profile, _keyProfile)) return _key;
             string name = "default";
-            try
-            {
-                var profile = Game.instance != null ? Game.instance.GetPlayerProfile() : null;
-                if (profile != null) name = profile.GetName();
-            }
+            try { if (profile != null) name = profile.GetName(); }
             catch { }
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+            _keyProfile = profile;
+            _key = name;
             return name;
         }
 

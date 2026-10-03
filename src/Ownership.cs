@@ -145,13 +145,12 @@ namespace StorageCore
             nview.InvokeRPC(sender, RpcResponse, !busy);
         }
 
+        private static readonly System.Reflection.FieldInfo CurrentContainerField =
+            HarmonyLib.AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
+
         private static bool IsCurrentContainer(Container c)
         {
-            try
-            {
-                var f = HarmonyLib.AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
-                return f != null && ReferenceEquals(f.GetValue(InventoryGui.instance), c);
-            }
+            try { return CurrentContainerField != null && ReferenceEquals(CurrentContainerField.GetValue(InventoryGui.instance), c); }
             catch { return false; }
         }
 

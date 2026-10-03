@@ -29,6 +29,40 @@ namespace StorageCore
 
         internal static readonly Dictionary<Material, GlowSpec> GlowSpecs = new Dictionary<Material, GlowSpec>();
 
+        /// <summary>Materials of tiny parts (rivets, thin bars) that cast no shadow; glowing materials never do.</summary>
+        private static readonly HashSet<Material> NoShadow = new HashSet<Material>();
+
+        /// <summary>
+        /// Distance culling and shadows. The LOD group of the cloned vanilla piece was removed with its model, so the
+        /// model was drawn (with shadows) at any distance while loaded. Like Valheim's own pieces it now disappears
+        /// when it is only a few pixels tall; glowing and tiny parts cast no shadow. Size and centre are given by hand:
+        /// the prefab is inactive, so its renderers have no bounds to measure.
+        /// </summary>
+        /// <param name="size">Largest dimension of the model in meters (local space of the root).</param>
+        /// <param name="cullHeight">Screen height fraction below which the model is hidden.</param>
+        private static void AddCulling(GameObject root, GameObject model, float size, Vector3 center, float cullHeight)
+        {
+            try
+            {
+                var renderers = model.GetComponentsInChildren<Renderer>(true);
+                foreach (var r in renderers)
+                {
+                    var m = r.sharedMaterial;
+                    if (r is MeshRenderer && m != null && (GlowSpecs.ContainsKey(m) || NoShadow.Contains(m)))
+                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                var lod = root.GetComponent<LODGroup>();
+                if (lod == null) lod = root.AddComponent<LODGroup>();
+                lod.localReferencePoint = center;
+                lod.size = size;
+                lod.SetLODs(new[] { new LOD(cullHeight, renderers) });
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Could not add distance culling (the model still works): " + e.Message);
+            }
+        }
+
         /// <summary>The colour used for the crystal, gems and sparks (a bit lighter than the rune glow).</summary>
         internal static Color CrystalColor(Color glow) => Color.Lerp(glow, Color.white, 0.3f);
 
@@ -64,6 +98,7 @@ namespace StorageCore
             }
             var ironMat = Lit(Textures.Iron(), Color.white, 1f);
             var rivetMat = Lit(Textures.Iron(), new Color(1.25f, 1.25f, 1.3f), 2f);
+            NoShadow.Add(rivetMat);
             var rootMat = Lit(MainTexture(woodSrc) ?? Textures.Stone(), new Color(0.30f, 0.20f, 0.12f), 1f);
             // Brighter than white on purpose: Valheim's bloom only makes HDR-bright pixels glow.
             // Solid (opaque) emissive materials: they write depth, so water, fog and other see-through effects
@@ -228,6 +263,9 @@ namespace StorageCore
                 col.transform.localScale = Vector3.one * scale;
                 foreach (var l in model.GetComponentsInChildren<Light>(true)) l.range *= scale;
             }
+
+            // About 2.8 m from the ground to the top of the crystal; hidden below 1.5 % of the screen height (~150 m).
+            AddCulling(root, model, 2.8f * scale, new Vector3(0, 1.4f * scale, 0), 0.015f);
         }
 
         /// <summary>

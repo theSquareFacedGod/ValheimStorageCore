@@ -993,7 +993,7 @@ namespace StorageCore
                 VaultRows.Add(row);
             }
             var pinv = Player.m_localPlayer != null ? Player.m_localPlayer.GetInventory() : null;
-            bool free = Player.m_localPlayer != null && Player.m_localPlayer.NoCostCheat();
+            bool free = VaultTiers.UpgradesFree(Player.m_localPlayer);
             // Material counts once per refresh (one pass over all chests), not per vault and cost item.
             var have = _vaults.Count > 0 ? _net.CountsByName() : new Dictionary<string, int>();
             if (pinv != null && _vaults.Count > 0)

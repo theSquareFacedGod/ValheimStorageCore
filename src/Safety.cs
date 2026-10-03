@@ -117,7 +117,10 @@ namespace StorageCore
             return removed;
         }
 
-        public static Func<ItemDrop.ItemData, bool> ByGroup(string groupKey) => it => InvUtil.GroupKey(it) == groupKey;
+        // The matchers run for every item in every chest, twice per operation: they compare values and build no strings.
+        public static Func<ItemDrop.ItemData, bool> ByGroup(string groupKey) => it => InvUtil.InGroup(it, groupKey);
+        /// <summary>Same item type, quality, style and world level as the sample (= same group key).</summary>
+        public static Func<ItemDrop.ItemData, bool> Same(ItemDrop.ItemData sample) => it => InvUtil.SameStack(it, sample);
         public static Func<ItemDrop.ItemData, bool> ByName(string name) => it => it.m_shared.m_name == name;
         public static Func<ItemDrop.ItemData, bool> ByName(string name, int quality) =>
             it => it.m_shared.m_name == name && (quality < 0 || it.m_quality == quality);

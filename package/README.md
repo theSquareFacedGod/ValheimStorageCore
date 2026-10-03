@@ -122,8 +122,9 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   | 6 | 56 | 10 Black marble, 4 Eitr | Black forge |
   | 7 | 64 | 6 Flametal, 10 Grausten | Black forge |
 
-  The table is configurable (`VaultTiers`); changing it never makes vaults that are already upgraded smaller. Each
-  tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
+  The table is configurable (`VaultTiers`); changing it never makes vaults that are already upgraded smaller. In worlds
+  with "No build cost", upgrades are free. Each tier shows what it is made of: timber, bronze, iron, silver or black
+  metal fittings, eitr glow, flametal.
 - **Nothing is lost**: a vault with items in it cannot be removed with the hammer (empty it first). Removing a vault
   gives back its build cost **and everything paid for its upgrades**. A destroyed vault leaves its items in crates.
 - **Vaults tab** in the core window: every vault in range with tier, fill, filter and the next upgrade's materials, an

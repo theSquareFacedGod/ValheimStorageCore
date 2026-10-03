@@ -45,6 +45,39 @@ namespace StorageCore
             return best;
         }
 
+        /// <summary>
+        /// Station roof/fire check, once per station per list: Valheim casts dozens of physics rays for every check, and
+        /// the lists are rebuilt whenever a connected chest changes (e.g. Valheim Plus filling smelters from them).
+        /// </summary>
+        private static bool StationUsable(CraftingStation st, Player p, Dictionary<CraftingStation, bool> checkedStations)
+        {
+            if (!checkedStations.TryGetValue(st, out bool ok)) checkedStations[st] = ok = st.CheckUsable(p, false);
+            return ok;
+        }
+
+        // Translated recipe names (and their lower-case form for the search), kept until the language changes.
+        private static readonly Dictionary<string, KeyValuePair<string, string>> Names = new Dictionary<string, KeyValuePair<string, string>>();
+        private static string _namesLanguage;
+
+        private static void CheckLanguage()
+        {
+            string lang = Localization.instance != null ? Localization.instance.GetSelectedLanguage() : "";
+            if (lang == _namesLanguage) return;
+            _namesLanguage = lang;
+            Names.Clear();
+        }
+
+        /// <summary>Key = translated name, Value = the same in lower case.</summary>
+        private static KeyValuePair<string, string> NameOf(string token)
+        {
+            if (!Names.TryGetValue(token, out var n))
+            {
+                string display = Util.Localize(token);
+                Names[token] = n = new KeyValuePair<string, string>(display, display.ToLowerInvariant());
+            }
+            return n;
+        }
+
         private static Dictionary<string, int> PlayerCounts(Player p)
         {
             var d = new Dictionary<string, int>();
@@ -68,6 +101,8 @@ namespace StorageCore
             var nc = net.CountsByName(matchWorldLevel: true);
             bool cheat = player.NoCostCheat();
             filter = (filter ?? "").Trim().ToLowerInvariant();
+            var checkedStations = new Dictionary<CraftingStation, bool>();
+            CheckLanguage();
 
             foreach (var r in ObjectDB.instance.m_recipes)
             {
@@ -75,6 +110,8 @@ namespace StorageCore
                 var shared = r.m_item.m_itemData.m_shared;
                 if (!cheat && !player.IsRecipeKnown(shared.m_name)) continue;
                 if (shared.m_dlc.Length > 0 && !DLCMan.instance.IsDLCInstalled(shared.m_dlc)) continue;
+                var name = NameOf(shared.m_name);
+                if (filter.Length > 0 && !name.Value.Contains(filter)) continue;
 
                 CraftingStation st = null;
                 string problem = null;
@@ -84,7 +121,7 @@ namespace StorageCore
                     if (st.m_upgrader) continue; // upgrade-only stations stay vanilla
                     if (st.GetLevel() < r.m_minStationLevel)
                         problem = $"Needs {Util.Localize(st.m_name)} level {r.m_minStationLevel}";
-                    else if (!st.CheckUsable(player, false))
+                    else if (!StationUsable(st, player, checkedStations))
                         problem = $"{Util.Localize(st.m_name)} needs a roof / fire";
                 }
 
@@ -94,9 +131,8 @@ namespace StorageCore
                     Station = st,
                     StationProblem = problem,
                     OnlyOneIngredient = r.m_requireOnlyOneIngredient,
-                    Name = Util.Localize(shared.m_name)
+                    Name = name.Key
                 };
-                if (filter.Length > 0 && !opt.Name.ToLowerInvariant().Contains(filter)) continue;
 
                 FillRequirements(opt, 1, pc, nc, cheat, player.GetInventory(), net);
 
@@ -173,6 +209,8 @@ namespace StorageCore
             bool cheat = player.NoCostCheat();
             filter = (filter ?? "").Trim().ToLowerInvariant();
             var inv = player.GetInventory();
+            var checkedStations = new Dictionary<CraftingStation, bool>();
+            CheckLanguage();
 
             foreach (var r in ObjectDB.instance.m_recipes)
             {
@@ -180,8 +218,9 @@ namespace StorageCore
                 var shared = r.m_item.m_itemData.m_shared;
                 if (shared.m_maxQuality <= 1) continue;
                 if (!cheat && !player.IsRecipeKnown(shared.m_name)) continue;
-                string name = Util.Localize(shared.m_name);
-                if (filter.Length > 0 && !name.ToLowerInvariant().Contains(filter)) continue;
+                var names = NameOf(shared.m_name);
+                string name = names.Key;
+                if (filter.Length > 0 && !names.Value.Contains(filter)) continue;
 
                 foreach (var item in inv.GetAllItems())
                 {
@@ -198,7 +237,7 @@ namespace StorageCore
                         int level = r.GetRequiredStationLevel(q);
                         if (st.GetLevel() < level)
                             problem = $"Needs {Util.Localize(st.m_name)} level {level}";
-                        else if (!st.CheckUsable(player, false))
+                        else if (!StationUsable(st, player, checkedStations))
                             problem = $"{Util.Localize(st.m_name)} needs a roof / fire";
                     }
 
@@ -241,9 +280,13 @@ namespace StorageCore
         private static void VerifyMaterials(string op, CraftOption opt, int times, Dictionary<string, int> before, Inventory inv, List<Container> chests)
         {
             if (opt.OnlyOneIngredient) return; // which ingredient was used is not fixed
+            // A recipe that gives back one of its own ingredients (only mods have them) is not checked for that item:
+            // the crafted item would look like too much and be taken away again (same rule as VanillaCrafting.CraftCheck).
+            string result = opt.Recipe.m_item.m_itemData.m_shared.m_name;
             var expected = new Dictionary<string, int>();
             foreach (var r in opt.Reqs)
             {
+                if (r.Name == result) continue;
                 expected.TryGetValue(r.Name, out int e);
                 expected[r.Name] = e - r.Need * times;
             }

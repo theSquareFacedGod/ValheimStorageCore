@@ -9,7 +9,7 @@
   in place: 16 → 24 → 32 → 40 → 48 → 56 → 64 slots, with materials from the biomes (bronze, iron, silver, black metal,
   black marble and eitr, flametal) and a forge or black forge near the vault. Items stay where they are. Removing a
   vault gives back the build cost and everything paid for upgrades. Tier table `VaultTiers` (synced from the server).
-  Each tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
+  In worlds with "No build cost", upgrades are free. Each tier shows what it is made of: timber, bronze, iron, silver or black metal fittings, eitr glow, flametal.
   Vaults snap side by side and on top of each other.
 - Vault runes glow in the colour of the nearest core and brighter the fuller the vault is.
 - **Vaults tab** in the core window: all vaults in range with tier, fill, filter and the next upgrade's materials,
@@ -27,10 +27,16 @@
   taken off first (and put back on if they do not fit).
 - Fixed: Ctrl + Craft ("as many as possible") for "one of these" recipes like raw fish now counts each ingredient and
   quality level separately (before it could be too many or too few).
-- Fixed: stackable items with different styles (only from other mods) are now always stored in separate stacks; before,
-  the safety check could give back items that were not missing.
+- Fixed: stackable items with different styles (only from other mods) are now always stored in separate stacks, also
+  by **Tidy chests**; before, the safety check could give back items that were not missing.
+- Fixed: crafting a recipe (from other mods) that gives back one of its own ingredients in the core window no longer
+  takes the crafted item away again.
 - On a server with its own core radius, the build menu text and the range circle of the core now show the server's
-  radius.
+  radius (and your own again after leaving that server).
+- Performance: the Crafting and Upgrade tabs no longer stutter when the connected chests change often (e.g. Valheim
+  Plus filling smelters from them); Tidy chests, Move into vaults and Deposit all are much faster with many chests; less
+  work while building near a core; vaults and obelisks are hidden at a distance like Valheim's own pieces, and their
+  small glowing parts cast no shadows.
 - Better logs for bug reports: a short settings summary when you spawn. With `LogEveryTransfer` on also the results of
   window actions, where building and crafting materials came from, and chest claims in multiplayer.
 - The description of the `FilterChestKey` setting now explains the category tags.

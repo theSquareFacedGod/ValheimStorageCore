@@ -21,6 +21,7 @@ namespace StorageCore
         /// Inventory.Load keeps items below the grid and Container.UpdateRows grows the grid to the lowest used row.
         /// </summary>
         public const string RowsKey = "StorageCore_VaultRows";
+        private static readonly int RowsHash = RowsKey.GetStableHashCode(); // read before every load of a vault
         private const int MaxRows = 16;
 
         internal class Tier
@@ -109,7 +110,7 @@ namespace StorageCore
             int t = Mathf.Min(Vault.Tier(c), MaxTier);
             int rows = Get(t)?.Rows ?? VaultPiece.Tier1Rows;
             var zdo = Util.GetZDO(c);
-            int stored = zdo != null ? Mathf.Min(zdo.GetInt(RowsKey, 0), MaxRows) : 0;
+            int stored = zdo != null ? Mathf.Min(zdo.GetInt(RowsHash, 0), MaxRows) : 0;
             return Mathf.Max(rows, stored);
         }
 
@@ -231,10 +232,11 @@ namespace StorageCore
             var next = Get(tier + 1);
             if (next == null) return "Highest tier";
             int rows = RowsAfterUpgrade(c, next);
-            int key = next.Number * 100 + rows;
+            bool free = UpgradesFree(Player.m_localPlayer);
+            int key = next.Number * 100 + rows + (free ? 100000 : 0);
             if (NextTextCache.TryGetValue(key, out var s)) return s;
             string st = next.StationPrefab != null ? $" - needs {StationName(next)} nearby" : "";
-            s = $"Tier {next.Number} ({rows * VaultPiece.Width} slots): {CostText(next)}{st}";
+            s = $"Tier {next.Number} ({rows * VaultPiece.Width} slots): {(free ? "free" : CostText(next))}{st}";
             NextTextCache[key] = s;
             return s;
         }
@@ -295,7 +297,7 @@ namespace StorageCore
                 }
                 if (Vault.Tier(vault) != tier) { done?.Invoke("The vault was upgraded in the meantime"); return; }
                 var inv = Player.m_localPlayer.GetInventory();
-                bool free = Player.m_localPlayer.NoCostCheat();
+                bool free = UpgradesFree(Player.m_localPlayer);
                 var chests = net != null ? net.Usable.ToList() : new List<Container>();
 
                 // enough of everything?
@@ -346,15 +348,23 @@ namespace StorageCore
                 }
                 catch { }
                 Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {rows * VaultPiece.Width} slots, " +
-                           (free ? "free (no-cost mode, nothing to refund)" : $"paid {next.Cost}"));
+                           (free ? "free (no-cost mode or a world without build costs, nothing to refund)" : $"paid {next.Cost}"));
                 done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({rows * VaultPiece.Width} slots)");
             });
         }
 
+        /// <summary>
+        /// Upgrades cost nothing in no-cost mode and in worlds without build costs (like building there). Nothing is
+        /// recorded as paid then, so nothing is refunded either.
+        /// </summary>
+        internal static bool UpgradesFree(Player p) =>
+            (p != null && p.NoCostCheat()) || (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(GlobalKeys.NoBuildCost));
+
         // ------------------------------------------------------------------ refund
         /// <summary>
         /// Harmony postfix for Piece.DropResources (runs when a piece is removed with the hammer or destroyed): a vault
-        /// also gives back everything paid for its upgrades, the same way Valheim returns the build cost.
+        /// also gives back everything paid for its upgrades, the same way Valheim returns the build cost. Always exactly
+        /// what was recorded as paid - also in a world without build costs, where Valheim itself drops nothing.
         /// </summary>
         public static void Piece_DropResources_Postfix(Piece __instance)
         {
@@ -363,7 +373,6 @@ namespace StorageCore
                 if (__instance == null) return;
                 var c = __instance.GetComponent<Container>();
                 if (c == null || !Vault.Is(c)) return;
-                if (ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(__instance.FreeBuildKey())) return;
                 var zdo = Util.GetZDO(c);
                 string paid = zdo != null ? zdo.GetString(PaidKey, "") : "";
                 if (string.IsNullOrEmpty(paid) || ObjectDB.instance == null) return;

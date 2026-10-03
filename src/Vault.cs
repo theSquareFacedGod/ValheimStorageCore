@@ -8,6 +8,7 @@ namespace StorageCore
     internal class Vault : MonoBehaviour
     {
         public const string TierKey = "StorageCore_VaultTier"; // missing = tier 1
+        private static readonly int TierHash = TierKey.GetStableHashCode(); // read on every load, hover and refresh
 
         public Container Container { get; private set; }
         private Transform _tierParts;
@@ -50,12 +51,16 @@ namespace StorageCore
         private void UpdateGlow()
         {
             if (_glow.Count == 0) return;
+            // Nearest core in range, without a new list per vault and second (Registry.CoresCovering makes one).
             CoreBlock nearest = null;
-            float best = float.MaxValue;
-            foreach (var core in Registry.CoresCovering(transform.position))
+            float r = ConfigSync.CoreRadius;
+            float best = r * r;
+            var pos = transform.position;
+            foreach (var core in Registry.Cores)
             {
-                float d = (core.transform.position - transform.position).sqrMagnitude;
-                if (d < best) { best = d; nearest = core; }
+                if (!core) continue;
+                float d = (core.transform.position - pos).sqrMagnitude;
+                if (d <= best) { best = d; nearest = core; }
             }
             var color = nearest != null ? ObeliskColor.Current(nearest) : ModConfig.ObeliskGlow.Value;
             int total = TotalSlots(Container);
@@ -133,7 +138,7 @@ namespace StorageCore
         public static int Tier(Container c)
         {
             var zdo = Util.GetZDO(c);
-            return zdo != null ? Mathf.Max(1, zdo.GetInt(TierKey, 1)) : 1;
+            return zdo != null ? Mathf.Max(1, zdo.GetInt(TierHash, 1)) : 1;
         }
 
         public static int UsedSlots(Container c) => c?.GetInventory()?.GetAllItems().Count ?? 0;

@@ -13,6 +13,7 @@ namespace StorageCore
     internal static class ChestFilter
     {
         public const string Key = "StorageCore_Filter";
+        private static readonly int KeyHash = Key.GetStableHashCode(); // Get runs for every chest on every deposit
 
         /// <summary>Tags in the order the L key cycles through them.</summary>
         public static readonly StorageUI.Category[] TagOrder =
@@ -29,7 +30,7 @@ namespace StorageCore
         {
             var zdo = Util.GetZDO(c);
             if (zdo == null) return null;
-            string raw = zdo.GetString(Key, "");
+            string raw = zdo.GetString(KeyHash, "");
             if (string.IsNullOrEmpty(raw)) return null;
             if (Cache.TryGetValue(c, out var cached) && cached.Key == raw) return cached.Value;
             var set = new HashSet<string>(raw.Split(new[] { '|' }, System.StringSplitOptions.RemoveEmptyEntries));

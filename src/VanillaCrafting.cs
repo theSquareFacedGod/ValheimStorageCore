@@ -48,7 +48,12 @@ namespace StorageCore
                 allOverloads: true, optional: true);
 
             Patches.Patch(h, typeof(Inventory), "CountItems", postfix: Patches.Hm(typeof(VanillaCrafting), nameof(CountItems_Postfix)),
-                filter: m => m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType == typeof(string) && m.ReturnType == typeof(int),
+                filter: m =>
+                {
+                    var ps = m.GetParameters();
+                    return m.ReturnType == typeof(int) && ps.Length == 3 && ps[0].ParameterType == typeof(string) &&
+                           ps[1].ParameterType == typeof(int) && ps[2].ParameterType == typeof(bool);
+                },
                 allOverloads: true);
             Patches.Patch(h, typeof(Inventory), "RemoveItem", prefix: Patches.Hm(typeof(VanillaCrafting), nameof(RemoveItem_Prefix)),
                 filter: m => m.GetParameters().Length >= 3 && m.GetParameters()[0].ParameterType == typeof(string) && m.GetParameters()[1].ParameterType == typeof(int)
@@ -136,16 +141,14 @@ namespace StorageCore
             return _counts;
         }
 
-        public static void CountItems_Postfix(Inventory __instance, object[] __args, ref int __result)
+        // Inventory.CountItems(string name, int quality = -1, bool matchWorldLevel = true): the game calls it constantly
+        // (e.g. for every piece in the build menu), so the parameters are taken directly - "__args" would create an
+        // array on every call. (It has no ref/out parameters, so either way is safe from the 1.1.0 problem.)
+        public static void CountItems_Postfix(Inventory __instance, string name, int quality, bool matchWorldLevel, ref int __result)
         {
             try
             {
-                if (!IsPlayerInventory(__instance) || !NetworkActive(out var net)) return;
-                string name = __args[0] as string;
-                if (name == null) return;
-                int quality = __args.Length > 1 && __args[1] is int q ? q : -1;
-                bool matchWorldLevel = true;
-                if (__args.Length > 2 && __args[2] is bool wl) matchWorldLevel = wl;
+                if (name == null || !IsPlayerInventory(__instance) || !NetworkActive(out var net)) return;
                 var counts = Counts(net);
                 if (quality >= 0 || !matchWorldLevel)
                 {
