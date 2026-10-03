@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using System.Collections.Generic;
 
 namespace StorageCore
@@ -11,7 +12,7 @@ namespace StorageCore
     /// </summary>
     internal static class VersionCheck
     {
-        private const string Rpc = "StorageCore_Version";
+        internal const string Rpc = "StorageCore_Version";
 
         /// <summary>Peers we already warned about (one warning per peer and session).</summary>
         private static readonly HashSet<long> Warned = new HashSet<long>();
@@ -47,7 +48,11 @@ namespace StorageCore
             catch (Exception e) { Plugin.Log.LogDebug(e); }
         }
 
-        /// <summary>Warn once if the peer's version differs from ours (null = older than 1.1.2).</summary>
+        /// <summary>When the last mismatch warning was shown, and for which version (read by the multiplayer test).</summary>
+        internal static float LastWarningAt = -1f;
+        internal static string LastWarningVersion;
+
+        /// <summary>Warn once if the peer's version differs from ours (null = a version without the version check).</summary>
         public static void Compare(long peer, string version)
         {
             if (version == Plugin.ModVersion || !Warned.Add(peer)) return;
@@ -55,7 +60,12 @@ namespace StorageCore
             string msg = $"Storage Core version mismatch: {Who(peer)} has {theirs}, you have {Plugin.ModVersion}. Everyone needs the same version.";
             Plugin.Log.LogWarning(msg);
             Util.Message(msg, true);
+            LastWarningAt = Time.time;
+            LastWarningVersion = version;
         }
+
+        /// <summary>Allow a new warning about this peer (the multiplayer test sends a fake version on every run).</summary>
+        internal static void Forget(long peer) => Warned.Remove(peer);
 
         private static string Who(long peer)
         {

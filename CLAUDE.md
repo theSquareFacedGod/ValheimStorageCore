@@ -69,6 +69,7 @@ connects all accessible chests in range, and the core window searches, takes, de
 - License (`LICENSE.md`): custom, no reuploads, immediate fixed forks allowed if the mod breaks.
 
 Details, history, open bugs and next steps: see `docs/design.md`.
-Testing: manual steps with expected log lines in `docs/testplan.md`; planned in-game self-test in `docs/selftest.md`.
+Testing: manual steps with expected log lines in `docs/testplan.md`; in-game self-test in `docs/selftest.md`;
+automated two-player test `storagecore_mptest` (friend `join`, host `run`, results in the host's log) in `docs/mp-testplan.md`.
 Next planned feature – **Rune Vaults** (upgradeable storage blocks): spec in `docs/vaults.md`, concept art prompts in
 `docs/vault-concept-art.md`.

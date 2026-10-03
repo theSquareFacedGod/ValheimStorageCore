@@ -62,3 +62,7 @@ End: `[SelfTest] 16/16 passed` (S11b = removal of the no-cost vault, S13 = item 
 ## Later (not in the first version)
 - Core-network steps (deposit/take through `StorageNetwork`, Tidy into vaults) with a test core.
 - The same command for the core features (take/store/craft counts), reusing the step framework.
+
+## Multiplayer
+`storagecore_mptest` (`src/MpTest.cs`, shared helpers in `src/TestKit.cs`) runs MP1–MP12 between two clients over
+the RPC `StorageCore_MpTest` and logs both sides in the host's log. How to run it: `docs/mp-testplan.md`.

@@ -51,8 +51,9 @@ namespace StorageCore
             Patch(h, typeof(ZNet), "Awake", postfix: Hm(typeof(VersionCheck), nameof(VersionCheck.ZNet_Awake_Postfix)));
             Patch(h, typeof(Player), "OnSpawned", postfix: Hm(typeof(VersionCheck), nameof(VersionCheck.Player_OnSpawned_Postfix)));
 
-            // Console command storagecore_selftest (cheat command, only with devcommands)
+            // Console commands storagecore_selftest (cheat command, only with devcommands) and storagecore_mptest
             Patch(h, typeof(Terminal), "InitTerminal", postfix: Hm(typeof(SelfTest), nameof(SelfTest.Terminal_InitTerminal_Postfix)), optional: true);
+            Patch(h, typeof(ZNet), "Awake", postfix: Hm(typeof(MpTest), nameof(MpTest.ZNet_Awake_Postfix)), optional: true);
 
             // Settings summary in the log
             Patch(h, typeof(Player), "OnSpawned", postfix: Hm(typeof(Diagnostics), nameof(Diagnostics.Player_OnSpawned_Postfix)));
