@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (in development, not released)
+## 1.2.0
 **Rune Vaults** – stone storage blocks for the Storage Core
 - New piece: **Rune Vault**, a 1 m stone storage block for the Storage Core (16 slots). It is filled and emptied
   through the core; E on a vault shows its info and a "Drop all items" button. It can only be removed when empty, and

@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in Storage Core does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more of the fields below you fill in, the faster it can be fixed.
+  - type: input
+    id: version
+    attributes:
+      label: Storage Core version
+      description: Shown in r2modman, or in the first lines of the log ("Storage Core 1.2.0 loaded").
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Where does it happen?
+      options:
+        - Single player
+        - In a world I host for friends
+        - In a world a friend hosts
+        - On a dedicated server
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be made to happen again?
+      placeholder: |
+        1. Build a Storage Core and two chests ...
+        2. Open the core window and ...
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other mods
+      description: Your mod list, or at least the mods that change crafting, building, chests or inventories (e.g. Valheim Plus).
+  - type: textarea
+    id: log
+    attributes:
+      label: Log file
+      description: |
+        Best: set `LogEveryTransfer = true` in `BepInEx/config/StorageCore.cfg`, make it happen again, type
+        `storagecore_dump` in the console (F5) or `/storagecore_dump` in the chat, quit the game, then drag
+        `BepInEx/LogOutput.log` into this box (r2modman: Settings → Browse profile folder).
+        Note: LogOutput.log also contains lines from Valheim itself with your Steam name and character names.
+        Remove them first if you do not want to post them.

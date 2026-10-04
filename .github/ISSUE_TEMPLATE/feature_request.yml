@@ -1,0 +1,14 @@
+name: Idea or wish
+description: Something Storage Core could do (better)
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why / how would you use it?

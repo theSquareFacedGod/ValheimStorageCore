@@ -153,8 +153,8 @@ sender. Older clients read the fields they know and ignore the rest.
   (`ModCompat.Init`, soft `BepInDependency` so V+ loads first) and every 2 s. The core window keeps working.
 - **World-level rule (1.1.1)** – match vanilla crafting.
 - **Server-authoritative gameplay settings incl. build cost** – nobody can build the core cheaper than the server allows.
-- **GUID `valheim.storagecore` and config name `StorageCore.cfg`** – the user did not want his name in them.
-- **Custom license (`LICENSE.md`)** – user: nobody should copy-paste the mod, but if he doesn't update, others may.
+- **GUID `valheim.storagecore` and config name `StorageCore.cfg`** – no author name in them (user's wish).
+- **Custom license (`LICENSE.md`)** – user: nobody should copy-paste the mod, but if it is not updated, others may.
   Section 4: anyone may publish a fixed version **immediately** (different name, credit + link, step aside when the
   original is updated).
 - **README only lists real features** (user rule) and has a "Known limitations" section; screenshots hosted on imgur.
@@ -193,12 +193,19 @@ sender. Older clients read the fields they know and ignore the rest.
   Deposit all, Tidy, Refill, Repair all, colours, theme, core craft – all OK, no errors, no safety corrections.
 - 1.1.1 is on Thunderstore (uploaded 2026-09-29).
 
+- 2026-10-01 to 10-04, 1.2.0 (Rune Vaults; 1.1.2 was not uploaded, its changes are in 1.2.0): vault phases 1–4 tested
+  by hand (testplan B1–B12); self-test `storagecore_selftest` **20/20** (vaults, upgrades, refunds, styles, vaults
+  first, Move into vaults, S16–S19 = chests of other players simulated); multiplayer test `storagecore_mptest` with a
+  friend in a hosted world **12/12** (handovers, chest open at the other player, storing at the same moment, vault
+  upgrade/colour/Drop all/removal seen by the other client) plus hand checks L1, L2, L4; local dedicated server check
+  **5/5** (pieces registered without graphics, same settings, version warning, server knows the test objects).
+
 ### Partially done / not verified
-- 1.1.2 in multiplayer (version warning, `[Ownership]` claims between two players): not tested.
 - 1.1.2 Deposit all with `AlwaysKeepEquipped = false` (equipped item taken off first): not tested in game.
-- Dedicated server: README says "Not tested on a dedicated server yet". A log from the user's server shows
-  `Using server settings: radius 40 m ...`, which only appears if the server runs the mod – whether that counts as a
-  test is **unclear**.
+- Building/crafting together from the same chests (fix after MP hand check L3, 2026-10-03): logic covered by S16–S19,
+  not re-tested with two real players (L3/L5).
+- A dedicated server never creates the objects near players (only clients do; the server stores and relays ZDOs), so
+  it cannot act as a second player in tests; chests near players are always owned by clients.
 
 ### Missing (known limitations, from README / conversation)
 - English only. Controller support was proposed for 1.2.0; whether the window works with a controller today is **unclear**.
@@ -229,25 +236,26 @@ sender. Older clients read the fields they know and ignore the rest.
   on servers; `FilterChestKey` description; Deposit all removed equipped items without unequipping
   (`AlwaysKeepEquipped = false` → worn and stored at once); `InvUtil.Mergeable` ignored `m_variant` while the safety check
   counts by variant (could "give back" items of modded stackables with styles).
+- **Dedicated servers delete ZDOs whose prefab they do not know** in the area they load (`ZNetScene.CreateObjectsSorted`
+  → "Destroyed invalid prefab ZDO"). The pieces must therefore always register on a server: since 1.2.0 they are built
+  without models when there is no graphics device (`Util.Headless`), which avoids shader/texture work on servers.
+- Multiplayer building together (1.2.0): the build menu counts `StorageNetwork.Claimable` chests; right before materials
+  are used only held chests count (`VanillaCrafting` "strict": `TryPlacePiece_Prefix`, `DoCrafting_StrictPrefix`), the
+  missing chests are claimed and that click is skipped ("place again" / "craft again"). Never built for free.
 - Claude Code compiles on the user's PC: `dotnet build StorageCore.csproj -c Release "-p:OutputPath=<scratchpad>\build\"`
-  (does not touch `bin\`, `dist\` or the game). Git repo on GitHub (private), commits as `theSquareFacedGod`.
+  (does not touch `bin\`, `dist\` or the game). Git repo on GitHub (public from the 1.2.0 release on, issues there),
+  commits as `theSquareFacedGod`.
 
 ## 6. Open questions (user to decide)
-- Upload 1.1.2 right away, or first a short multiplayer test (version warning, two players on one core)?
-- Ideas proposed for a small update, not decided: contact line in README (Thunderstore has no comments), shield/armor
-  style (variant) picker, recipe list via vanilla checks, Repair via vanilla code, refresh-on-change of the window,
-  "Max" for "one of" recipes per quality.
-- Ideas proposed for 1.2.0, not decided: dedicated server support/testing, translations, controller support,
-  Storage Terminal, core range upgrades, upgrader stations.
-- Decided 2026-09-30: world-level changelog wording (reworded), `MaterialDump.cs` deleted, dev leftovers in the project
-  root kept on disk but gitignored.
+- Ideas, not decided: shield/armor style (variant) picker, recipe list via vanilla checks, Repair via vanilla code,
+  "Max" for "one of" recipes per quality, translations, controller support, Storage Terminal, core range upgrades,
+  upgrader stations, Deep North vault tier.
 
 ## 7. Next steps (suggested order)
-1. Rebuild 1.1.2 (`build-quick.bat`), quick start check, upload `dist\StorageCore-1.1.2.zip` to Thunderstore.
-2. When possible: multiplayer test with 1.1.2 on both clients (and one client on 1.1.1 to see the warning), with
-   `LogEveryTransfer = true` – the `[Ownership]` lines show claims between the players.
-3. Next feature release: **Rune Vaults** – upgradeable, network-only storage blocks in the obelisk style, decided with
-   the user on 2026-09-30. Full spec: `docs/vaults.md` (plan each phase with the user first).
+1. Release 1.2.0: merge `vaults` into `main`, final `build-quick.bat`, zip check, tag `v1.2.0`, upload to Thunderstore,
+   make the GitHub repo public (issue forms in `.github/ISSUE_TEMPLATE/`, Thunderstore `website_url` points to GitHub).
+2. When a friend is available: `storagecore_mptest` + hand checks L3/L5 (building/crafting together).
+3. Then: answer issues; pick the next feature from §6 with the user.
 
 ## 8. Asset status
 | Asset | Status |
@@ -260,6 +268,6 @@ sender. Older clients read the fields they know and ignore the rest.
 | Aura / sparks | copied at runtime from `guard_stone` `PrivateArea.m_enabledEffect` (`AddAura`, config `ObeliskAura`) |
 | Build-menu icon | `assets/piece_icon.png` (embedded) – exists |
 | Mod icon | `package/icon.png` – exists (made from `Screenshot/Main for Icon.png`) |
-| Screenshots | `Screenshot/` folder on the PC; README uses imgur links e4jzTPG, l57PsUs, aHOoxyl, 4Et1CzK, utqQ4MR, Q1LRE0L |
+| Screenshots | `Screenshot/` folder; README uses imgur links e4jzTPG, l57PsUs, aHOoxyl, 4Et1CzK, utqQ4MR, Q1LRE0L, and for the vaults mM6VOJW, X38RbiV (glow/fill, green), HuDqGxs (vault panel), 3KTtXCv (Vaults tab) |
 | Dev leftovers (project root) | `baked_stone.png`, `baked_stone_n.png`, `material_dump.txt`, `obelisk_debug.txt` – not used by the build |
 | Missing | nothing requested as missing |
