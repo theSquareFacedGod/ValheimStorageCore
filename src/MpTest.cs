@@ -20,13 +20,64 @@ namespace StorageCore
         private const string Command = "storagecore_mptest";
         private const string Rpc = "StorageCore_MpTest";
         private const string FakeVersion = "0.0.0-mptest";
-        private const int KindRequest = 0, KindReply = 1, KindReady = 2, KindFinished = 3;
+        private const int KindRequest = 0, KindReply = 1, KindReady = 2, KindFinished = 3, KindLog = 4;
 
         private static bool _registered;
 
         // friend side
         private static long _host;
         private static float _armedUntil = -1f;
+
+        // friend side: copies of this mod's log lines go to the host while joined (also for the hand checks after the
+        // automatic test), so the host's log shows both sides and nobody has to send a file
+        private static volatile bool _forwarding;
+        private static float _forwardUntil = -1f, _nextFlush;
+        private static bool _listenerAdded;
+        private static readonly List<string> Outbox = new List<string>();
+
+        private sealed class Forwarder : BepInEx.Logging.ILogListener
+        {
+            public void LogEvent(object sender, BepInEx.Logging.LogEventArgs e)
+            {
+                // only Storage Core's own lines (no Unity/Valheim lines with names or paths); checked without Unity calls,
+                // because other mods may log from other threads
+                if (!_forwarding || !ReferenceEquals(e.Source, Plugin.Log)) return;
+                string line = e.Data?.ToString();
+                if (string.IsNullOrEmpty(line)) return;
+                if (line.IndexOf("version mismatch", StringComparison.OrdinalIgnoreCase) >= 0) return; // the one line with a player name
+                if (line.Length > 1500) line = line.Substring(0, 1500) + " ...";
+                string level = e.Level == BepInEx.Logging.LogLevel.Info || e.Level == BepInEx.Logging.LogLevel.Message ? "" : $"[{e.Level}] ";
+                lock (Outbox) if (Outbox.Count < 1000) Outbox.Add(level + line);
+            }
+
+            public void Dispose() { }
+        }
+
+        /// <summary>Friend side, every frame: sends the collected log lines to the host twice a second.</summary>
+        public static void Tick()
+        {
+            if (!_forwarding) return;
+            if (Time.time > _forwardUntil || ZNet.instance == null || ZNet.instance.GetServerPeer() == null)
+            {
+                _forwarding = false;
+                lock (Outbox) Outbox.Clear();
+                return;
+            }
+            if (Time.time < _nextFlush) return;
+            _nextFlush = Time.time + 0.5f;
+            var batch = new List<string>();
+            lock (Outbox)
+            {
+                int chars = 0;
+                while (Outbox.Count > 0 && batch.Count < 60 && chars < 16000)
+                {
+                    chars += Outbox[0].Length;
+                    batch.Add(Outbox[0]);
+                    Outbox.RemoveAt(0);
+                }
+            }
+            if (batch.Count > 0) Send(_host, KindLog, 0, string.Join("\n", batch.ToArray()), "", true, null);
+        }
 
         // host side
         private static long _friend;
@@ -54,6 +105,8 @@ namespace StorageCore
         public static void ZNet_Awake_Postfix()
         {
             _host = 0; _armedUntil = -1f; _friend = 0; _friendVersion = null;
+            _forwarding = false;
+            lock (Outbox) Outbox.Clear();
             try { ZRoutedRpc.instance?.Register(Rpc, new Action<long, ZPackage>(OnRpc)); }
             catch (Exception e) { Plugin.Log.LogWarning($"MP test disabled: {e.Message}"); }
         }
@@ -64,6 +117,14 @@ namespace StorageCore
             void Say(string s) { t?.AddString(s); Plugin.Log.LogInfo("[MPTest] " + s); }
             string sub = args.Args != null && args.Args.Length > 1 ? args.Args[1].ToLowerInvariant() : "";
             if (sub == "join") { Join(Say); return; }
+            if (sub == "stop")
+            {
+                _armedUntil = -1f;
+                _forwarding = false;
+                lock (Outbox) Outbox.Clear();
+                Say("MP test stopped: no more test requests are answered, no more log lines are copied to the host.");
+                return;
+            }
             if (sub == "run")
             {
                 string why = WhyNot();
@@ -86,8 +147,17 @@ namespace StorageCore
             if (server == null) { say("Not connected to a host."); return; }
             _host = server.m_uid;
             _armedUntil = Time.time + 30f * 60f;
+            _forwardUntil = _armedUntil;
+            if (!_listenerAdded)
+            {
+                BepInEx.Logging.Logger.Listeners.Add(new Forwarder());
+                _listenerAdded = true;
+            }
+            _forwarding = true;
             Send(_host, KindReady, 0, Plugin.ModVersion, "", true, null); // no player name: the host's log stays free of it
             say("Ready for the MP test (30 minutes). Stay next to the host; the host now types 'storagecore_mptest run'.");
+            say("Your Storage Core log lines are copied into the host's log meanwhile (only this mod's lines, no names). " +
+                $"'{Command} stop' ends it.");
         }
 
         private static string WhyNot()
@@ -136,6 +206,8 @@ namespace StorageCore
                     Util.Message("MP test: your friend is ready - type 'devcommands' and 'storagecore_mptest run'", true);
                 }
                 else if (kind == KindReply && sender == _friend) Replies[id] = new KeyValuePair<bool, string>(ok, text);
+                else if (kind == KindLog && sender == _friend)
+                    foreach (var line in text.Split('\n')) Plugin.Log.LogInfo("[Friend] " + line);
                 else if (kind == KindFinished && sender == _host)
                 {
                     _armedUntil = -1f;

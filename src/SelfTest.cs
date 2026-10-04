@@ -39,7 +39,8 @@ namespace StorageCore
                     (Terminal.ConsoleEvent)OnCommand, isCheat: true);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Self-test command not available: {e.Message}"); }
-            MpTest.RegisterCommands(); // the multiplayer test uses the same console hook
+            MpTest.RegisterCommands(); // the multiplayer test and the state dump use the same console hook
+            Dump.RegisterCommand();
         }
 
         private static void OnCommand(Terminal.ConsoleEventArgs args)

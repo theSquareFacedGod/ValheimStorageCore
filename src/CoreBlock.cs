@@ -103,7 +103,9 @@ namespace StorageCore
             {
                 var player = Player.m_localPlayer;
                 if (player == null) return;
+                long t = Diagnostics.PerfStart();
                 net.DepositAll(player, out int items, out int stacks, out int leftover);
+                Diagnostics.PerfEnd(t, "Deposit all (Shift + E)", () => StorageUI.NetSize(net));
                 string msg = items > 0 ? $"Stored {items} items ({stacks} stacks)" : "Nothing to store";
                 if (leftover > 0) msg += $" — {leftover} did not fit";
                 Util.Message(msg, true);

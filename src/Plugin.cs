@@ -64,6 +64,7 @@ namespace StorageCore
                 VaultPiece.Tick();
                 Hotkeys.Update();
                 VanillaCrafting.Update();
+                MpTest.Tick();
             }
             catch (Exception e)
             {

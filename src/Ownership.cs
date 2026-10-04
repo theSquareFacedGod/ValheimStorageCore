@@ -91,11 +91,20 @@ namespace StorageCore
             }
             catch (Exception e)
             {
-                Plugin.Log.LogDebug($"RPC register failed: {e.Message}");
+                Diagnostics.Error("Chest RPC registration", e);
             }
         }
 
         public static bool IsPending(Container c) => c != null && PendingMap.ContainsKey(c);
+
+        /// <summary>One line for storagecore_dump.</summary>
+        internal static string StateText()
+        {
+            int held = HeldUntil.Count(kv => kv.Key != null && Time.time < kv.Value);
+            int denied = DeniedAt.Count(kv => kv.Key != null && Time.time - kv.Value < 3f);
+            return $"{PendingMap.Count} chest request(s) waiting for an answer, {held} chest(s) held for an action of this client, " +
+                   $"{denied} refused in the last 3 s, request timeout {ModConfig.OwnershipTimeout.Value:0.0} s";
+        }
 
         public static bool RecentlyDenied(Container c)
         {
@@ -119,7 +128,7 @@ namespace StorageCore
                 {
                     PendingMap[c] = new Pending { Container = c, Sent = Time.time };
                     try { nview.InvokeRPC(RpcRequest, Util.LocalPlayerId()); }
-                    catch (Exception e) { Plugin.Log.LogDebug($"Ownership request failed: {e.Message}"); PendingMap.Remove(c); batch.Waiting.Remove(c); }
+                    catch (Exception e) { Diagnostics.Error("Chest request", e); PendingMap.Remove(c); batch.Waiting.Remove(c); }
                 }
             }
 
@@ -132,10 +141,12 @@ namespace StorageCore
         {
             if (container == null || nview == null || !nview.IsValid() || !nview.IsOwner()) return;
 
-            bool busy = !StorageNetwork.PrivacyAllows(container, playerId) ||
-                        container.IsInUse() || (container.m_wagon != null && container.m_wagon.InUse()) ||
-                        IsHeld(container) ||
-                        (InventoryGui.instance != null && InventoryGui.IsVisible() && IsCurrentContainer(container));
+            string refused =
+                !StorageNetwork.PrivacyAllows(container, playerId) ? "private chest" :
+                container.IsInUse() || (container.m_wagon != null && container.m_wagon.InUse()) ? "open in a chest window here" :
+                IsHeld(container) ? "this client is moving items in it right now" :
+                InventoryGui.instance != null && InventoryGui.IsVisible() && IsCurrentContainer(container) ? "open in the inventory window here" : null;
+            bool busy = refused != null;
             if (!busy)
             {
                 var zdo = nview.GetZDO();
@@ -143,6 +154,10 @@ namespace StorageCore
                 ZDOMan.instance.ForceSendZDO(sender, zdo.m_uid);
             }
             nview.InvokeRPC(sender, RpcResponse, !busy);
+            // The other side of every handover, so one log shows chests moving between players (with LogEveryTransfer)
+            if (Safety.Debug)
+                Diagnostics.Log(busy ? $"[Ownership] Refused the chest at {container.transform.position:F0} to another player: {refused}"
+                                     : $"[Ownership] Gave the chest at {container.transform.position:F0} to another player");
         }
 
         private static readonly System.Reflection.FieldInfo CurrentContainerField =

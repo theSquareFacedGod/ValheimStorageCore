@@ -38,8 +38,11 @@
   Plus filling smelters from them); Tidy chests, Move into vaults and Deposit all are much faster with many chests; less
   work while building near a core; vaults and obelisks are hidden at a distance like Valheim's own pieces, and their
   small glowing parts cast no shadows.
-- Better logs for bug reports: a short settings summary when you spawn. With `LogEveryTransfer` on also the results of
-  window actions, where building and crafting materials came from, and chest claims in multiplayer.
+- Better logs for bug reports: a short settings summary when you spawn, and which other mods hook the same game code.
+  Errors caught inside the mod and actions that take noticeably long are always logged (at most once a minute). With
+  `LogEveryTransfer` on also the results of window actions, where building and crafting materials came from, and chest
+  claims in multiplayer (from both sides). New command `storagecore_dump` writes the state of the cores and chests
+  around you into the log.
 - The description of the `FilterChestKey` setting now explains the category tags.
 
 ## 1.1.1

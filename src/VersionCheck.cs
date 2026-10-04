@@ -34,7 +34,7 @@ namespace StorageCore
                 if (__instance != Player.m_localPlayer || ZNet.instance == null || ZRoutedRpc.instance == null) return;
                 ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, Plugin.ModVersion, false);
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Version check", e); }
         }
 
         private static void OnVersion(long sender, string version, bool reply)
@@ -45,7 +45,7 @@ namespace StorageCore
                 if (!reply) ZRoutedRpc.instance.InvokeRoutedRPC(sender, Rpc, Plugin.ModVersion, true);
                 Compare(sender, version);
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Version check", e); }
         }
 
         /// <summary>When the last mismatch warning was shown, and for which version (read by the multiplayer test).</summary>

@@ -147,6 +147,8 @@ Stone storage blocks made for the Storage Core (Hammer → Crafting tab, next to
   recipes like raw fish (checked by fish type and level). Items given back go into your inventory, or into a chest
   with room when it is full. Set `LogEveryTransfer = true` to log every transfer and action while testing
   (handy for bug reports).
+- **Bug reports**: type `storagecore_dump` in the console (or `/storagecore_dump` in chat) to write the state of the
+  cores and chests around you into `LogOutput.log`, and send that file.
 - **Light on the network**: each chest is saved once per action, not once per stack change.
 - **Multiplayer safe**: a chest only changes when your client owns it, exactly like vanilla does when you open a chest.
   Opening the core window locks nothing: everyone sees the chests live, several players can use the same core, and

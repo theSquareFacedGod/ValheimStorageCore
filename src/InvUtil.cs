@@ -149,7 +149,7 @@ namespace StorageCore
             if (AddItemAt != null)
             {
                 try { return (bool)AddItemAt.Invoke(target, new object[] { item, item.m_stack, pos.x, pos.y, false }); }
-                catch (Exception e) { Plugin.Log.LogDebug($"Inventory.AddItem(x, y) failed: {e.Message}"); }
+                catch (Exception e) { Diagnostics.Error("Inventory.AddItem(x, y)", e); }
             }
             return target.AddItem(item, pos); // fallback if a game update renamed it: may merge styles, Safety corrects
         }

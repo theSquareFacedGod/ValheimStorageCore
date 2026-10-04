@@ -42,7 +42,7 @@ namespace StorageCore
         {
             if (c == null || ContainerLoad == null) return;
             try { ContainerLoad.Invoke(c, null); }
-            catch (Exception e) { Plugin.Log.LogDebug($"Container.Load failed: {e.Message}"); }
+            catch (Exception e) { Diagnostics.Error("Container.Load", e); }
         }
 
         public static void MarkChanged(Inventory inv)
@@ -55,7 +55,7 @@ namespace StorageCore
                 for (int i = 0; i < ps.Length; i++) args[i] = ps[i].HasDefaultValue ? ps[i].DefaultValue : false;
                 InventoryChanged.Invoke(inv, args);
             }
-            catch (Exception e) { Plugin.Log.LogDebug($"Inventory.Changed failed: {e.Message}"); }
+            catch (Exception e) { Diagnostics.Error("Inventory.Changed", e); }
         }
 
         public static long LocalPlayerId()

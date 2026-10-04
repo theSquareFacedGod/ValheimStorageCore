@@ -358,7 +358,7 @@ namespace StorageCore
                 }
                 Game.instance.GetPlayerProfile().IncrementStat(PlayerStatType.CraftsOrUpgrades, 1f, false);
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Craft effects and stats", e); }
             VanillaCrafting.Invalidate();
             return upgraded != null;
         }
@@ -436,7 +436,7 @@ namespace StorageCore
                     profile.IncrementStat(PlayerStatType.CraftsOrUpgrades, crafted, false);
                     profile.IncrementStat(PlayerStatType.Crafts, crafted, false);
                 }
-                catch (Exception e) { Plugin.Log.LogDebug(e); }
+                catch (Exception e) { Diagnostics.Error("Craft effects and stats", e); }
                 VanillaCrafting.Invalidate();
             }
             return crafted;

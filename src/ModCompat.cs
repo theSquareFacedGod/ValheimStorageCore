@@ -26,7 +26,7 @@ namespace StorageCore
         public static void Init()
         {
             try { _vplusOnAtStart = VPlusInstalled() && SettingOn(); }
-            catch (Exception e) { Plugin.Log.LogDebug($"Mod check failed: {e.Message}"); }
+            catch (Exception e) { Diagnostics.Error("Valheim Plus check", e); }
         }
 
         private static bool _state;
@@ -42,7 +42,7 @@ namespace StorageCore
                 _next = Time.time + 2f;
                 bool now = false;
                 try { now = ValheimPlusCraftFromChest(); }
-                catch (Exception e) { Plugin.Log.LogDebug($"Mod check failed: {e.Message}"); }
+                catch (Exception e) { Diagnostics.Error("Valheim Plus check", e); }
                 if (now != _state || (now && !_reported))
                 {
                     if (now)

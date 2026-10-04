@@ -132,7 +132,7 @@ namespace StorageCore
         public static void Container_Load_Prefix(Container __instance)
         {
             try { if (Vault.Is(__instance)) Apply(__instance); }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Vault grid before loading", e); }
         }
 
         /// <summary>After the server's table arrived: resize all loaded vaults.</summary>
@@ -185,7 +185,7 @@ namespace StorageCore
                 }
                 return ok;
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); return false; }
+            catch (Exception e) { Diagnostics.Error("Vault state check", e); return false; }
         }
 
         // ------------------------------------------------------------------ costs

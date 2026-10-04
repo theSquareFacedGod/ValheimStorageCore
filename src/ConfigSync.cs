@@ -57,7 +57,7 @@ namespace StorageCore
                 if (__instance != Player.m_localPlayer || ZNet.instance == null || ZNet.instance.IsServer()) return;
                 ZRoutedRpc.instance?.InvokeRoutedRPC(RpcRequest);
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Config request", e); }
         }
 
         private static void OnRequest(long sender)

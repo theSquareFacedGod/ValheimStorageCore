@@ -53,8 +53,11 @@ No-cost mode must be **off** for L3 (type `nocost` in the console if you turned 
 | L4 | Friend: store something in the vault (core window), then **E** on the vault, then try to remove it with the hammer | E opens the vault panel; removing is refused: Valheim's *"can't remove this right now"* in the middle, *"Empty the Rune Vault first"* top left |
 | L5 | Both stand at the workbench and craft a few wooden items (e.g. clubs) with wood only in the chest | both can craft; sometimes *"... - craft again"* |
 
-**Tip:** turn on `LogEveryTransfer = true` in `StorageCore.cfg` on **both** PCs for this test. If something goes wrong,
-your friend's `LogOutput.log` then shows why (send it over, it goes into the `logs` folder, which is never uploaded).
+**Tip:** turn on `LogEveryTransfer = true` in `StorageCore.cfg` on **both** PCs for this test. While your friend is
+joined (30 minutes, or until `/storagecore_mptest stop`), their Storage Core log lines are copied into **your** log as
+`[Friend]` lines - only this mod's lines, no names - so nobody has to send a file.
+If something looks wrong in the world, type `storagecore_dump` (console, or `/storagecore_dump` in chat): it writes the
+state of the cores and chests around you into the log.
 
 ---
 

@@ -85,6 +85,12 @@ namespace StorageCore
                 Plugin.Log.LogWarning("Building/crafting guard not available (game update?): only chests this client holds are counted.");
         }
 
+        /// <summary>One line for storagecore_dump.</summary>
+        internal static string StateText() =>
+            $"building guard {(_guardBuild ? "on" : "NOT patched")}, crafting guard {(_guardCraft ? "on" : "NOT patched")}, " +
+            $"stations use chests {(ConfigSync.VanillaStationsUseNetwork ? "yes" : "no")}, building uses chests {(ConfigSync.BuildingUsesNetwork ? "yes" : "no")}, " +
+            $"Valheim Plus craft from chest {(ModCompat.OtherCraftFromChest ? "on (it handles stations and building)" : "off")}";
+
         public static void ScopePrefix() => _scope++;
 
         public static Exception ScopeFinalizer(Exception __exception)
@@ -112,7 +118,9 @@ namespace StorageCore
             if (Time.time - _netTime > 0.5f)
             {
                 _netTime = Time.time;
+                long t = Diagnostics.PerfStart();
                 _net = StorageNetwork.ForPosition(p.transform.position);
+                Diagnostics.PerfEnd(t, "Finding the chests for building/crafting", () => _net != null ? $"{_net.All.Count} chests" : "no core in range");
             }
             return _net;
         }
@@ -263,7 +271,7 @@ namespace StorageCore
                 ClaimMissing(p, net, recipe.m_resources, quality, multiplier, recipe.m_requireOnlyOneIngredient,
                     p.GetCurrentCraftingStation(), recipe.name);
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Craft pressed", e); }
         }
 
         /// <summary>Quality and amount of the craft Valheim is running (same as InventoryGui.DoCrafting works them out).</summary>
@@ -335,7 +343,7 @@ namespace StorageCore
                 }
                 else if (counts.TryGetValue(name, out int n)) __result += n;
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Counting chest materials", e); }
         }
 
         // Inventory.RemoveItem(string name, int amount, int itemQuality = -1, bool worldLevelBased = true)
@@ -412,7 +420,7 @@ namespace StorageCore
                     }
                 }
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Picking the ingredient", e); }
             finally { RememberPick(__result, amount); }
         }
 
@@ -528,7 +536,7 @@ namespace StorageCore
                         foreach (var it in ch.GetInventory().GetAllItems()) Add(it);
                 _check = c;
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("Craft check (before)", e); }
         }
 
         public static void DoCrafting_CheckPostfix()

@@ -206,7 +206,9 @@ namespace StorageCore
             if (_dirty)
             {
                 _dirty = false;
+                long t = Diagnostics.PerfStart();
                 try { Refresh(); } catch (Exception e) { Plugin.Log.LogError(e); }
+                Diagnostics.PerfEnd(t, $"Window refresh ({_tab} tab)", () => NetSize(_net));
             }
 
             UpdateAmountLabels();
@@ -228,7 +230,7 @@ namespace StorageCore
                 var names = DebugHits.Take(5).Select(h => $"{h.gameObject.name} (canvas {h.module?.name}, order {h.sortingOrder})");
                 Plugin.Log.LogInfo($"[UI] click at {ev.position}: " + string.Join(" > ", names.ToArray()));
             }
-            catch (Exception e) { Plugin.Log.LogDebug(e); }
+            catch (Exception e) { Diagnostics.Error("UI click log", e); }
         }
 
         // ------------------------------------------------------------------ network
@@ -236,8 +238,10 @@ namespace StorageCore
         {
             _nextNetworkRebuild = Time.time + 2f;
             // The window only looks at the chests; nothing is claimed until items actually move (see Run).
+            long t = Diagnostics.PerfStart();
             _net = StorageNetwork.ForCore(CurrentCore);
             _net.ViewAll = true;
+            Diagnostics.PerfEnd(t, "Finding the chests of the core", () => $"{_net.All.Count} chests, {Registry.Containers.Count} chests loaded");
         }
 
         /// <summary>
@@ -245,7 +249,8 @@ namespace StorageCore
         /// on the ones this client got, and releases them again after a short grace time. 'busy' is the number of
         /// chests that could not be claimed because someone else is using them right now.
         /// </summary>
-        private static void Run(IEnumerable<Container> chests, Action<StorageNetwork, int> action)
+        /// <param name="label">Name of the action for the slow-action warning in the log ("[Perf] Tidy chests took ...").</param>
+        private static void Run(string label, IEnumerable<Container> chests, Action<StorageNetwork, int> action)
         {
             if (_net == null) return;
             if (_actionBusy && Time.time - _actionStarted < 5f)
@@ -263,12 +268,26 @@ namespace StorageCore
                 if (!IsOpen || Player.m_localPlayer == null) return;
                 int busy = list.Count(c => c != null && (!Util.IsOwner(c) || c.IsInUse()));
                 net.ViewAll = false;
+                long t = Diagnostics.PerfStart();
                 try { action(net, busy); }
                 catch (Exception e) { Plugin.Log.LogError(e); }
-                finally { net.ViewAll = true; }
+                finally
+                {
+                    net.ViewAll = true;
+                    Diagnostics.PerfEnd(t, label, () => NetSize(net));
+                }
                 VanillaCrafting.Invalidate();
                 _dirty = true;
             });
+        }
+
+        /// <summary>"30 chests, 1200 stacks" for the slow-action warnings (only built when an action was slow).</summary>
+        internal static string NetSize(StorageNetwork net)
+        {
+            if (net == null) return "no network";
+            int stacks = 0;
+            foreach (var c in net.All) if (c != null && c.GetInventory() != null) stacks += c.GetInventory().GetAllItems().Count;
+            return $"{net.All.Count} chests, {stacks} stacks";
         }
 
         private static string BusyNote(int busy) =>
@@ -671,7 +690,7 @@ namespace StorageCore
 
         private static void TidyChests()
         {
-            Run(null, (net, busy) =>
+            Run("Tidy chests", null, (net, busy) =>
             {
                 int freed = net.Tidy(out int moves);
                 SetStatus((moves == 0 ? "Chests are already tidy" : $"Tidied chests: moved {moves} stacks, {freed} slots freed") + BusyNote(busy), 4f);
@@ -1072,7 +1091,7 @@ namespace StorageCore
 
         private static void MoveIntoVaults()
         {
-            Run(null, (net, busy) =>
+            Run("Move into vaults", null, (net, busy) =>
             {
                 int moves = net.MoveIntoVaults(out var emptied);
                 if (emptied.Count > 0) Locator.Highlight(emptied, 20f);
@@ -1128,7 +1147,7 @@ namespace StorageCore
             else amount = Mathf.Min(e.Count, Mathf.Max(1, e.Sample.m_shared.m_maxStackSize));
 
             string key = e.Key, display = e.DisplayName;
-            Run(_net.Holding(key), (net, busy) =>
+            Run("Take", _net.Holding(key), (net, busy) =>
             {
                 var p = Player.m_localPlayer;
                 int moved = net.Take(key, amount, p.GetInventory());
@@ -1179,7 +1198,7 @@ namespace StorageCore
             }
             string name = Util.ItemName(it);
             int want = TypedAmount > 0 ? Mathf.Min(TypedAmount, it.m_stack) : it.m_stack;
-            Run(_net.DepositTargets(it, want), (net, busy) =>
+            Run("Store", _net.DepositTargets(it, want), (net, busy) =>
             {
                 var p = Player.m_localPlayer;
                 if (!p.GetInventory().ContainsItem(it)) return; // moved or used up in the meantime
@@ -1195,7 +1214,7 @@ namespace StorageCore
         {
             var player = Player.m_localPlayer;
             if (player == null) return;
-            Run(null, (net, busy) =>
+            Run("Deposit all", null, (net, busy) =>
             {
                 net.DepositAll(Player.m_localPlayer, out int items, out int stacks, out int leftover);
                 string msg = items > 0 ? $"Stored {items} items ({stacks} stacks)" : "Nothing to store";
@@ -1209,7 +1228,7 @@ namespace StorageCore
             var player = Player.m_localPlayer;
             if (player == null) return;
             var carried = new HashSet<string>(player.GetInventory().GetAllItems().Where(StorageNetwork.IsRefillable).Select(i => i.m_shared.m_name));
-            Run(_net.HoldingAny(carried), (net, busy) =>
+            Run("Refill", _net.HoldingAny(carried), (net, busy) =>
             {
                 net.Refill(Player.m_localPlayer.GetInventory(), out int items, out int stacks);
                 SetStatus(items > 0 ? $"Refilled {stacks} stack{(stacks == 1 ? "" : "s")} (+{items} items)" + BusyNote(busy)
@@ -1251,7 +1270,7 @@ namespace StorageCore
             var ingredients = _net.HoldingAny(new HashSet<string>(o.Reqs.Select(r => r.Name)));
             if (o.IsUpgrade)
             {
-                Run(ingredients, (net, busy) =>
+                Run("Upgrade", ingredients, (net, busy) =>
                 {
                     bool ok = CoreCrafting.Upgrade(o, net);
                     SetStatus(ok ? $"Upgraded {o.Name} to quality {o.Quality}" : "<color=#ff9a6a>Could not upgrade - materials missing</color>" + BusyNote(busy));
@@ -1259,7 +1278,7 @@ namespace StorageCore
                 return;
             }
             int times = KeyInput.Ctrl ? o.MaxCrafts : KeyInput.Shift ? Mathf.Min(10, o.MaxCrafts) : 1;
-            Run(ingredients, (net, busy) =>
+            Run("Craft", ingredients, (net, busy) =>
             {
                 int n = CoreCrafting.Craft(o, times, net, out int items);
                 SetStatus(n > 0 ? $"Crafted {Mathf.Max(n, items)}× {o.Name}" + (n < times ? BusyNote(busy) : "")
