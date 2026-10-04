@@ -32,17 +32,21 @@ Replace your pile of chests with **Rune Vaults**: stone storage blocks for the c
 
 ![Controls page](https://i.imgur.com/Q1LRE0L.png)
 
-**Rune Vaults:** tier 1 to 7, each tier shows what it is made of
+**Rune Vaults** next to a Storage Core: the runes glow in the core's colour, brighter the fuller a vault is
 
-<!-- IMGUR_TODO: all seven vault tiers in a row, e.g. ![Rune Vault tiers 1 to 7](https://i.imgur.com/XXXXXXX.png) -->
+![Rune Vaults next to a Storage Core, fill shown by the glow](https://i.imgur.com/mM6VOJW.jpeg)
 
-**Stacked vaults** next to a Storage Core
+**The same vaults with a green core colour**
 
-<!-- IMGUR_TODO: a wall of stacked vaults with a core, e.g. ![Rune Vaults stacked next to a Storage Core](https://i.imgur.com/XXXXXXX.png) -->
+![Rune Vaults with a green core colour](https://i.imgur.com/X38RbiV.jpeg)
 
 **Vault panel:** press E on a vault
 
-<!-- IMGUR_TODO: the vault panel (tier, slots, filter, Upgrade / Drop all), e.g. ![Vault panel](https://i.imgur.com/XXXXXXX.png) -->
+![Vault panel](https://i.imgur.com/HuDqGxs.png)
+
+**Vaults tab** in the core window: every vault in range with its tier, fill and next upgrade
+
+![Vaults tab](https://i.imgur.com/3KTtXCv.png)
 
 ## Features
 
