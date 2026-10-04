@@ -320,8 +320,7 @@ namespace StorageCore
             if (!ConfigSync.BuildingUsesNetwork || !ConfigSync.VanillaStationsUseNetwork || ModCompat.OtherCraftFromChest)
             {
                 string why = ModCompat.OtherCraftFromChest ? "Valheim Plus 'Craft From Chest' is on" : "BuildingUsesNetwork or VanillaStationsUseNetwork is off";
-                Result("S16", true, "skipped: " + why);
-                Result("S17", true, "skipped: " + why);
+                foreach (var s in new[] { "S16", "S17", "S18", "S19" }) Result(s, true, "skipped: " + why);
                 yield break;
             }
             var corePrefab = ZNetScene.instance.GetPrefab(CorePiece.PrefabName);
@@ -387,6 +386,45 @@ namespace StorageCore
             Result("S17", allowed2 && !Ownership.IsPending(chest) && left == 4 && d17 == "",
                 $"after the handover: placing allowed: {allowed2}, claim finished: {!Ownership.IsPending(chest)}, left in the chest: {left} (expected 4), " +
                 $"inventory changes: {(d17 == "" ? "none" : d17)}");
+
+            // S18: another player has the chest OPEN in a chest window (all in this frame). It must not count for building
+            // (it would be refused), and taking/storing must leave it alone: nothing is asked for, nothing moves.
+            piece.m_resources[0].m_amount = 2; // 4 are left in the chest: enough, if it were counted
+            var single = new StorageNetwork { Center = chest.transform.position };
+            single.All.Add(chest);
+            string key = InvUtil.GroupKey(Make(item, 1));
+            var hand = new Inventory("SelfTest", null, 8, 2); // stands for the window's inventory side
+            hand.AddItem(Make(item, 3));
+            zdo.Set(ZDOVars.s_inUse, 1); // while this client still holds it, then the "other player" takes it
+            zdo.SetOwner(other);
+            VanillaCrafting.Invalidate();
+            bool openSeen = StorageNetwork.OpenByOthers(chest);
+            bool countedOpen = p.HaveRequirements(piece, Player.RequirementMode.CanBuild);
+            int tookOpen = single.Take(key, 2, hand);
+            int storedOpen = single.Deposit(hand, hand.GetAllItems()[0], 1);
+            bool askedOpen = Ownership.IsPending(chest);
+            zdo.SetOwner(me);
+            zdo.Set(ZDOVars.s_inUse, 0);
+            int afterOpen = InChest();
+            Result("S18", openSeen && !countedOpen && tookOpen == 0 && storedOpen == 0 && !askedOpen && afterOpen == 4 && TestKit.Total(hand) == 3,
+                $"chest open at another player: seen as open: {openSeen}, counted for building: {countedOpen} (expected no), taken: {tookOpen}, " +
+                $"stored: {storedOpen} (expected 0, 0), asked for: {askedOpen} (expected no), still in the chest: {afterOpen} (expected 4)");
+
+            // S19: another player holds the chest but does not use it. Taking without asking gets nothing; the core window's
+            // way (Ownership.Use) asks for it, waits for the handover and then takes.
+            VanillaCrafting.Invalidate();
+            zdo.SetOwner(other);
+            int direct = single.Take(key, 2, hand);
+            bool ran = false;
+            int took = -1;
+            Ownership.Use(new[] { chest }, () => { ran = true; took = single.Take(key, 2, hand); });
+            bool waiting = !ran && Ownership.IsPending(chest);
+            zdo.SetOwner(me); // the other client hands it over
+            yield return null; yield return null; // Ownership.Update resolves the claim and runs the action
+            int left19 = InChest();
+            Result("S19", direct == 0 && waiting && ran && took == 2 && left19 == 2 && !Ownership.IsPending(chest),
+                $"chest held by another player: taken without asking: {direct} (expected 0), asked and waited: {waiting}, " +
+                $"after the handover the action ran: {ran} and took {took} (expected 2), left in the chest: {left19} (expected 2)");
         }
 
         private static GameObject _testPiece;

@@ -40,10 +40,12 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 | S15 | Chest also gets 5 Wood, `MoveIntoVaults` | 2 stacks moved, chest empty and reported, vault 40 Stone / 5 Wood |
 | S16 | Building from a chest another player holds (simulated): test core + chest with 10 of a test item no chest in range holds; the chest's ZDO owner is set to a fake client id (all within one frame - Valheim gives chests of absent players back after up to 2 s); a test piece costs 6 | `HaveRequirements` counts them, `TryPlacePiece_Prefix` refuses, the chest is asked for (pending), nothing taken |
 | S17 | The test hands the chest back (owner = this client), placing again + `ConsumeResources` like Valheim after placing | allowed, claim finished, 4 left in the chest, inventory unchanged |
+| S18 | The chest is "open at another player" (ZDO `inUse` = 1, fake owner, one frame); a piece needing 2 (4 are in the chest); `Take` and `Deposit` on a network of only that chest | seen as open, not counted for building, nothing taken or stored, nothing asked for |
+| S19 | The chest is "held by another player" but not open: `Take` directly, then the core window's way (`Ownership.Use`), then the handover | direct take gets 0; `Use` asks and waits (action not run yet); after the handover the action runs and takes 2 |
 | S12 | Cleanup + player inventory snapshot | all test objects gone, player inventory identical to the start |
 
-End: `[SelfTest] 18/18 passed` (S11b = removal of the no-cost vault, S13 = item styles, S14 = vaults first, S15 = Move into vaults, S16/S17 = building from another player's chest), plus an on-screen message with the result.
-S16/S17 report "skipped" (counted as passed) when building/stations do not use chests or Valheim Plus 'Craft From Chest' is on.
+End: `[SelfTest] 20/20 passed` (S11b = removal of the no-cost vault, S13 = item styles, S14 = vaults first, S15 = Move into vaults, S16–S19 = chests of other players, simulated), plus an on-screen message with the result.
+S16–S19 report "skipped" (counted as passed) when building/stations do not use chests or Valheim Plus 'Craft From Chest' is on.
 
 ## Code changes needed
 - `SelfTest.cs` (new): command registration, the steps as a coroutine on the plugin (`StartCoroutine`, waits a few

@@ -70,8 +70,10 @@ connects all accessible chests in range, and the core window searches, takes, de
 
 Details, history, open bugs and next steps: see `docs/design.md`.
 Testing: manual steps with expected log lines in `docs/testplan.md`; in-game self-test in `docs/selftest.md`;
-automated two-player test `storagecore_mptest` (friend `join`, host `run`, results in the host's log; or solo against a local
-dedicated server set up by `tools\setup-test-server.bat`, server switch `AllowMpTestOnServer`) in `docs/mp-testplan.md`.
+automated two-player test `storagecore_mptest` (friend `join`, host `run`, results in the host's log; on a local dedicated
+server set up by `tools\setup-test-server.bat` it is a server check only - a dedicated server never creates objects near
+players, so it cannot act as a second player; server switch `AllowMpTestOnServer`) in `docs/mp-testplan.md`.
+Self-test S16–S19 simulate chests held/opened by another player (fake ZDO owner within one frame).
 State snapshot for bug reports: `storagecore_dump`. Logging beyond one settings line and rate-limited errors only with
 `LogEveryTransfer` on (user rule: normal play must not do logging work).
 Next planned feature – **Rune Vaults** (upgradeable storage blocks): spec in `docs/vaults.md`, concept art prompts in

@@ -1,9 +1,12 @@
 # Multiplayer test plan – Storage Core 1.2.0
 
-Two ways:
-- **Solo, with a local dedicated server** (no friend needed, ~3 minutes once set up) – see the section *Solo test* at the
-  end. Tests the multiplayer behaviour between your game and a real server, and the dedicated server itself.
-- **With a friend** in a world you host (below) – also covers what only a second *player* can do (L1–L5).
+Three parts:
+- **Alone, single player:** the self-test (`storagecore_selftest run`, see testplan.md) simulates chests of another
+  player (S16–S19): counted for building, refused while open, only used after the handover.
+- **Alone, with a local dedicated server** (~2 minutes once set up) – section *Dedicated server check* at the end:
+  the server has all pieces and the same settings, the version check works, it keeps the objects' data.
+- **With a friend** in a world you host (below): everything between two real players – handovers, a chest open at the
+  other player, storing at the same moment, building and crafting together. Only this needs a second person.
 
 Two players: **You** (host – you start the world) and **Friend** (joins).
 The mod tests itself: one command each, about **1 minute**, then 5 short things to look at. About 10 minutes in total.
@@ -72,28 +75,30 @@ Tell Claude **"mp test done"** plus the numbers (L1–L5) that looked wrong. Cla
 
 ---
 
-## Solo test – your game + a local dedicated server
+## Dedicated server check – your game + a local dedicated server
 
-The server plays the second side of MP0–MP12 (it holds chests, opens one, stores at the same moment, drops a vault's
-items ...), with real network traffic between your game and the server, and MP0 checks the dedicated server itself
-(Storage Core loaded, all pieces registered without graphics, the same settings). It cannot do what needs a second
-*player* (L1–L5); the self-test's S16/S17 cover the building logic of L3.
+A dedicated server never creates the objects near players (only the players' games do; the server stores and relays
+their data), so it cannot act like a second player. This check covers what a server does: it has all Storage Core
+pieces (built without graphics) and the same settings as your game (MP0), the version check (MP1, MP2), and it has the
+data of a chest, a Rune Vault and a core you build and knows their pieces (MP3 - a server deletes objects of pieces it
+does not know), then everything is removed again (MP12).
 
 **Once (about 10 minutes):**
 1. Steam → Library → filter **Tools** → install **Valheim Dedicated Server** (free).
 2. Close Valheim, double-click `build-quick.bat`.
-3. Double-click `tools\setup-test-server.bat`. It copies BepInEx (from your r2modman profile) and the new Storage Core
-   into the server folder – none of your other mods – turns on the test switch in the **server's** config, and makes
-   `start-test-server.bat` in the project folder (a private test world with its own password, not listed publicly;
-   your real worlds are not touched). It shows the password at the end.
+3. Double-click `tools\setup-test-server.bat`. It copies BepInEx (from your r2modman profile), Valheim Plus (if you
+   have it - your game refuses servers without it) and the new Storage Core into the server folder, turns on the test
+   switch in the **server's** config, and makes `start-test-server.bat` in the project folder (a private test world with
+   its own password, not listed publicly; your real worlds are not touched). It shows the password at the end.
+   If another mod refuses the server, use `tools\setup-test-server-allmods.bat` (all your mods and settings).
 
-**Each test (about 3 minutes):**
+**Each check (about 2 minutes):**
 1. Double-click `start-test-server.bat`. Wait until the window shows *"Game server connected"* (about a minute).
    If Windows asks about network access for valheim_server, allow it (private networks).
 2. Start Valheim with r2modman → Start game → **Join game** → **Join IP** → `127.0.0.1:2456` → the password.
-3. Stand on flat, open ground. Console (F5): `storagecore_mptest run` (no devcommands needed).
-4. **Look for:** *"Storage Core MP test: 13/13 passed (server as the second player)"*.
-5. Close the server window when done. Tell Claude **"solo mp test done"** – the server's lines are in your log as
+3. Console (F5): `storagecore_mptest run` (no devcommands needed).
+4. **Look for:** *"Storage Core MP test: 5/5 passed (dedicated server check)"*.
+5. Close the server window when done. Tell Claude **"server check done"** – the server's lines are in your log as
    `[Server]` lines (only this mod's lines).
 
 After every new `build-quick.bat`, run `tools\setup-test-server.bat` again so the server gets the new version too.

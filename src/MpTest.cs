@@ -12,9 +12,12 @@ namespace StorageCore
     /// both sides go into the driver's log - no log file has to be sent.
     ///   - Player-hosted world: the friend types "storagecore_mptest join" (no devcommands needed), the host types
     ///     "storagecore_mptest run" (devcommands, world name with "test").
-    ///   - Dedicated server (solo test): the player types "storagecore_mptest run" and the server is the second side. The
-    ///     server only agrees with AllowMpTestOnServer = true in its config and a world name with "test"; for the test it
-    ///     loads the area around the test spot (a dedicated server normally loads nothing near players).
+    ///   - Dedicated server (solo check): the player types "storagecore_mptest run" and the server answers. The server only
+    ///     agrees with AllowMpTestOnServer = true in its config and a world name with "test". A dedicated server never
+    ///     creates the objects near players (only their games do; it stores and relays their data), so it cannot act like
+    ///     a second player: this mode checks what a server does - its pieces and settings (MP0), the version check
+    ///     (MP1, MP2) and that it has the test objects' data and knows their pieces (MP3; a server deletes objects of
+    ///     pieces it does not know in the area it loads). Player-to-player behaviour needs the hosted test with a friend.
     /// The answering side only answers requests from the side it joined, for a limited time, only for the test objects it
     /// is sent, and copies its own Storage Core log lines to the driver meanwhile. Steps: docs/mp-testplan.md.
     /// </summary>
@@ -28,7 +31,6 @@ namespace StorageCore
         // dedicated server as the second side (driver: this client; server: the session it answers)
         private static bool _dedicated, _awaitingServer, _serverSession;
         private static string _serverRefusal;
-        private static Vector3 _savedReferencePosition;
 
         private static bool _registered;
 
@@ -154,7 +156,7 @@ namespace StorageCore
             }
             Say("Two-player test of Storage Core (world whose name contains 'test'):");
             Say($"  Hosted game: 1. Friend: '{Command} join' (next to the host)  2. Host: 'devcommands', then '{Command} run'");
-            Say($"  Dedicated server (solo): '{Command} run' - the server is the second player (needs AllowMpTestOnServer on the server)");
+            Say($"  Dedicated server (solo): '{Command} run' - checks the server (needs AllowMpTestOnServer on the server)");
             Say("Everything is built in front of you and removed again; results go into your log.");
         }
 
@@ -166,10 +168,8 @@ namespace StorageCore
             _awaitingServer = true;
             _serverRefusal = null;
             _friend = 0;
-            var spot = p.transform.position + p.transform.forward * 4f;
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            Send(server.m_uid, KindHello, 0, Plugin.ModVersion, $"{spot.x.ToString(inv)};{spot.y.ToString(inv)};{spot.z.ToString(inv)}", true, null);
-            say("Asking the server to be the second player ...");
+            Send(server.m_uid, KindHello, 0, Plugin.ModVersion, "", true, null);
+            say("Asking the server to take part ...");
             float until = Time.time + 6f;
             while (_awaitingServer && Time.time < until) yield return null;
             if (_awaitingServer)
@@ -181,12 +181,12 @@ namespace StorageCore
             }
             if (_serverRefusal != null) { say("MP test refused by the server: " + _serverRefusal); yield break; }
             _dedicated = true;
-            say("MP test started with the server as the second player - about one minute, stay where you are.");
+            say("MP server check started - a few seconds, stay where you are.");
             yield return Plugin.Instance.StartCoroutine(Run(p));
         }
 
         // ------------------------------------------------------------------ dedicated server side
-        private static void ServerHello(long sender, string version, string spotText)
+        private static void ServerHello(long sender, string version, string unused)
         {
             string why = null;
             if (!ZNet.instance.IsDedicated()) why = "this is not a dedicated server (in a hosted game the friend types 'join')";
@@ -201,20 +201,11 @@ namespace StorageCore
                 Send(sender, KindRefused, 0, why, "", false, null);
                 return;
             }
-            if (!_serverSession) _savedReferencePosition = ZNet.instance.GetReferencePosition();
             _serverSession = true;
             _host = sender;
             _armedUntil = Time.time + 10f * 60f;
-            // A dedicated server only loads (instantiates) the area around its reference position, normally the world
-            // centre. Point it at the test spot so the test objects exist here too and the server can act on them.
-            var parts = (spotText ?? "").Split(';');
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
-            if (parts.Length == 3 && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out float x) &&
-                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out float y) &&
-                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, inv, out float z))
-                ZNet.instance.SetReferencePosition(new Vector3(x, y, z));
             StartForwarding(_armedUntil);
-            Plugin.Log.LogInfo($"[MPTest] A player started the MP test with this server (Storage Core {version}); the test spot is loaded");
+            Plugin.Log.LogInfo($"[MPTest] A player started the MP server check with this server (Storage Core {version})");
             Send(sender, KindReady, 0, Plugin.ModVersion, "server", true, null);
         }
 
@@ -223,9 +214,8 @@ namespace StorageCore
             if (!_serverSession) return;
             _serverSession = false;
             _armedUntil = -1f;
-            if (ZNet.instance != null) ZNet.instance.SetReferencePosition(_savedReferencePosition);
             _forwardUntil = Mathf.Min(_forwardUntil, Time.time + 5f); // the last lines (cleanup) still reach the player
-            Plugin.Log.LogInfo($"[MPTest] MP test session ended ({why}); the server is back to normal");
+            Plugin.Log.LogInfo($"[MPTest] MP server check ended ({why})");
         }
 
         private static void StartForwarding(float until)
@@ -245,7 +235,7 @@ namespace StorageCore
             if (ZNet.instance.IsServer()) { say("You are the host: your friend types 'join', you type 'run'."); return; }
             if (ZNet.instance.IsCurrentServerDedicated())
             {
-                say($"On a dedicated server type '{Command} run' yourself: the server is the second player.");
+                say($"On a dedicated server type '{Command} run' yourself: it checks the server.");
                 return;
             }
             var server = ZNet.instance.GetServerPeer();
@@ -438,6 +428,19 @@ namespace StorageCore
                     case "exists":
                         Reply(true, ids.Length > 0 && Find(ids[0]) != null ? "yes" : "no");
                         break;
+                    case "known": // MP3 (server): has the objects' data (ZDOs) and knows their pieces (prefabs)
+                    {
+                        int have = 0, known = 0;
+                        foreach (var zid in ids)
+                        {
+                            var zdo = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(zid) : null;
+                            if (zdo == null) continue;
+                            have++;
+                            if (ZNetScene.instance != null && ZNetScene.instance.GetPrefab(zdo.GetPrefab()) != null) known++;
+                        }
+                        Reply(have == ids.Length && known == ids.Length, $"{have} {known} {ids.Length}");
+                        break;
+                    }
                     default:
                         Reply(false, "unknown request " + action);
                         break;
@@ -565,7 +568,7 @@ namespace StorageCore
             var start = TestKit.Counts(p.GetInventory());
             var rot = Quaternion.LookRotation(-p.transform.forward.normalized, Vector3.up);
             var spot = p.transform.position + p.transform.forward * 4f;
-            Info(_dedicated ? $"Started with the dedicated server as the second player at {spot:F1}."
+            Info(_dedicated ? $"Started the dedicated server check at {spot:F1}."
                             : $"Started with your friend in world '{ZNet.instance.GetWorldName()}' at {spot:F1}.");
             Util.Message("Storage Core MP test running ...", true);
 
@@ -614,11 +617,37 @@ namespace StorageCore
             }
             if (_friend != 0) Send(_friend, KindFinished, 0, "", "", true, null);
             int total = _pass + _fail;
-            string summary = $"{_pass}/{total} passed" + (_dedicated ? " (server as the second player)" : "") +
+            string summary = $"{_pass}/{total} passed" + (_dedicated ? " (dedicated server check)" : "") +
                              (_fail > 0 ? $", {_fail} FAILED - see [MPTest] lines in the log" : "");
             Info("Result: " + summary);
             Util.Message("Storage Core MP test: " + summary, true);
             _running = false;
+        }
+
+        /// <summary>
+        /// MP3 on a dedicated server: build a chest, a Rune Vault and a core; the server must have their data and know
+        /// their pieces. (A server deletes objects whose piece it does not know when it loads their area.)
+        /// </summary>
+        private static IEnumerator ServerObjects(Player p, Vector3 spot, Quaternion rot)
+        {
+            var prefabs = new[] { "piece_chest_wood", VaultPiece.PrefabName, CorePiece.PrefabName }
+                .Select(n => ZNetScene.instance.GetPrefab(n)).ToArray();
+            if (prefabs.Any(x => x == null)) { Result("MP3", false, "a prefab is missing here (chest, vault or core)"); yield break; }
+            var objects = new List<GameObject>();
+            for (int i = 0; i < prefabs.Length; i++) objects.Add(Spawn(prefabs[i], spot + rot * new Vector3(-1.5f + 1.5f * i, 0, 0), rot, p));
+            yield return Wait(1f);
+            var ids = objects.Select(Id).ToArray();
+            float until = Time.time + 8f;
+            while (true) // the objects' data reaches the server within a moment
+            {
+                yield return WaitReply(RequestIds("known", "", ids), 5f);
+                if (ReplyOk || Time.time >= until) break;
+                yield return Wait(0.5f);
+            }
+            var n = Detail("").Split(' ');
+            Result("MP3", ReplyOk, n.Length == 3
+                ? $"the server has {n[0]} of {n[2]} test objects (chest, Rune Vault, core) and knows the pieces of {n[1]}"
+                : $"the server: {Detail()}");
         }
 
         private static IEnumerator Steps(Player p, Vector3 spot, Quaternion rot)
@@ -644,6 +673,8 @@ namespace StorageCore
             yield return Wait(1f);
             yield return Ask("versioncheck", FakeVersion, 10f);
             Result("MP2", ReplyOk, $"fake version {FakeVersion} sent to {other}: {Detail()} ({other} logged a mismatch warning - expected)");
+
+            if (_dedicated) { yield return ServerObjects(p, spot, rot); yield break; } // a server is not a second player
 
             // MP3 setup: two chests, a vault, a forge and an obelisk core; the friend takes chest B and fills it
             var chestPrefab = ZNetScene.instance.GetPrefab("piece_chest_wood");
