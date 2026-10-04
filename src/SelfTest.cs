@@ -52,7 +52,8 @@ namespace StorageCore
             if (args.Args == null || args.Args.Length < 2 || !string.Equals(args.Args[1], "run", StringComparison.OrdinalIgnoreCase))
             {
                 Say("Builds a Rune Vault and a forge 4 m in front of you, tests filling, upgrades, a smaller tier table,");
-                Say("Drop all, refunds and a no-cost upgrade with its own items, then removes everything again.");
+                Say("Drop all, refunds, a no-cost upgrade and building from another player's chest (simulated) with its");
+                Say("own items, then removes everything again.");
                 Say("Your inventory needs 4 free slots and is checked to be unchanged at the end.");
                 Say($"Type '{Command} run' to start. Results: [SelfTest] lines in BepInEx\\LogOutput.log.");
                 return;
@@ -130,11 +131,18 @@ namespace StorageCore
             VaultTiers.TestTableOverride = null;
             StorageNetwork.TestVaultsFirstOverride = null;
             if (p != null) p.SetNoPlacementCost(noCost);
+            if (_testPiece != null) { Object.Destroy(_testPiece); _testPiece = null; }
             int left = 0;
             foreach (var go in Created)
             {
                 if (go == null) continue;
-                try { ZNetScene.instance.Destroy(go); }
+                try
+                {
+                    // ZNetScene.Destroy removes the saved object only for its owner (S16 marks a chest as someone else's)
+                    var nv = go.GetComponent<ZNetView>();
+                    if (nv != null && nv.IsValid() && !nv.IsOwner()) nv.ClaimOwnership();
+                    ZNetScene.instance.Destroy(go);
+                }
                 catch { left++; Info($"Could not remove {go.name} at {go.transform.position:F1}"); }
             }
             Created.Clear();
@@ -294,7 +302,93 @@ namespace StorageCore
             int vStone = InvUtil.CountByName(v3.GetInventory(), stoneName, -1, false), vWood = InvUtil.CountByName(v3.GetInventory(), woodName, -1, false);
             Result("S15", moves == 2 && chest.GetInventory().NrOfItems() == 0 && emptied.Contains(chest) && vStone == 40 && vWood == 5,
                 $"{moves} stacks moved (expected 2), chest now {chest.GetInventory().NrOfItems()} stacks, reported empty: {emptied.Contains(chest)}, vault {vStone} Stone / {vWood} Wood (expected 40 / 5)");
+
+            yield return BuildFromOthersChest(p, spot, rot);
         }
+
+        /// <summary>
+        /// S16/S17 - building from a chest another player holds (the multiplayer building fix, simulated alone): a test core
+        /// and a chest with 10 of a test item; the chest is marked as held by another client, a "piece" needs 6.
+        /// S16: the 6 are counted, but placing is refused, the chest is asked for and nothing is taken.
+        /// S17: the test hands the chest over like the other client would, and placing then takes exactly 6 from it.
+        /// The test item is one that no chest in range and not the inventory holds, so nothing else is ever touched.
+        /// The "not held" part runs within one frame: Valheim gives a chest of an absent player back after up to 2 s.
+        /// </summary>
+        private static IEnumerator BuildFromOthersChest(Player p, Vector3 spot, Quaternion rot)
+        {
+            if (!ConfigSync.BuildingUsesNetwork || !ConfigSync.VanillaStationsUseNetwork || ModCompat.OtherCraftFromChest)
+            {
+                string why = ModCompat.OtherCraftFromChest ? "Valheim Plus 'Craft From Chest' is on" : "BuildingUsesNetwork or VanillaStationsUseNetwork is off";
+                Result("S16", true, "skipped: " + why);
+                Result("S17", true, "skipped: " + why);
+                yield break;
+            }
+            var corePrefab = ZNetScene.instance.GetPrefab(CorePiece.PrefabName);
+            var chestPrefab = ZNetScene.instance.GetPrefab("piece_chest_wood");
+            if (corePrefab == null || chestPrefab == null) { Result("S16", false, "core or chest prefab missing"); yield break; }
+            Spawn(corePrefab, spot + rot * new Vector3(0, 0, -1.5f), rot, p);
+            var chestGo = Spawn(chestPrefab, spot + rot * new Vector3(0, 0, -3f), rot, p);
+            yield return null; yield return null; yield return null;
+            var chest = chestGo.GetComponent<Container>();
+            var zdo = Util.GetZDO(chest);
+            VanillaCrafting.Invalidate();
+
+            // A test item nothing in range holds (so the real chests and the inventory never take part).
+            var net = StorageNetwork.ForPosition(p.transform.position);
+            if (net == null || !net.All.Contains(chest) || zdo == null) { Result("S16", false, "the test chest is not connected to the test core"); yield break; }
+            net.ViewAll = true;
+            string item = null;
+            foreach (var name in new[] { "TrophyFrostTroll", "TrophyCultist", "TrophyGoblinBrute", "TrophyDraugrFem", "TrophyDeer", "Thunderstone" })
+            {
+                var prefab = ObjectDB.instance.GetItemPrefab(name);
+                if (prefab == null || Make(name, 10).m_stack < 10) continue;
+                string shared = prefab.GetComponent<ItemDrop>().m_itemData.m_shared.m_name;
+                if (InvUtil.CountByName(p.GetInventory(), shared, -1, false) > 0 || net.CountByName(shared) > 0) continue;
+                item = name;
+                break;
+            }
+            if (item == null) { Result("S16", false, "no free test item (all candidates are in your inventory or a chest in range)"); yield break; }
+            chest.GetInventory().AddItem(Make(item, 10));
+
+            _testPiece = new GameObject("StorageCore_SelfTestPiece");
+            _testPiece.SetActive(false); // never placed: only its cost is used
+            var piece = _testPiece.AddComponent<Piece>();
+            piece.m_name = "Self-test piece";
+            piece.m_craftingStation = null;
+            piece.m_dlc = "";
+            piece.m_resources = new[] { new Piece.Requirement { m_resItem = ObjectDB.instance.GetItemPrefab(item).GetComponent<ItemDrop>(), m_amount = 6, m_recover = true } };
+            var invBefore = Counts(p.GetInventory());
+            int InChest() { Counts(chest.GetInventory()).TryGetValue(item, out int n); return n; }
+
+            // S16: another client holds the chest (all in this frame, see above)
+            long me = ZDOMan.GetSessionID();
+            long other = me == long.MaxValue ? 1 : me + 1;
+            zdo.SetOwner(other);
+            VanillaCrafting.Invalidate();
+            bool counted = p.HaveRequirements(piece, Player.RequirementMode.CanBuild);
+            bool result = true;
+            bool allowed = VanillaCrafting.TryPlacePiece_Prefix(p, piece, ref result);
+            bool asked = Ownership.IsPending(chest);
+            int afterRefuse = InChest();
+            string d16 = Diff(invBefore, Counts(p.GetInventory()));
+            Result("S16", counted && !allowed && !result && asked && afterRefuse == 10 && d16 == "",
+                $"{item}: 6 needed, 10 in a chest another player holds - counted: {counted}, placing refused: {!allowed}, chest asked for: {asked}, " +
+                $"still in the chest: {afterRefuse} (expected 10), inventory changes: {(d16 == "" ? "none" : d16)}");
+
+            // S17: the other client hands the chest over; placing again takes exactly the cost from it
+            zdo.SetOwner(me);
+            yield return null; yield return null; // Ownership.Update resolves the claim
+            result = false;
+            bool allowed2 = VanillaCrafting.TryPlacePiece_Prefix(p, piece, ref result);
+            if (allowed2) p.ConsumeResources(piece.m_resources, 0); // what Valheim does right after placing
+            int left = InChest();
+            string d17 = Diff(invBefore, Counts(p.GetInventory()));
+            Result("S17", allowed2 && !Ownership.IsPending(chest) && left == 4 && d17 == "",
+                $"after the handover: placing allowed: {allowed2}, claim finished: {!Ownership.IsPending(chest)}, left in the chest: {left} (expected 4), " +
+                $"inventory changes: {(d17 == "" ? "none" : d17)}");
+        }
+
+        private static GameObject _testPiece;
 
         private static IEnumerator Upgrade(string step, Player p, Container vault, List<KeyValuePair<ItemDrop, int>> cost,
             int tier, int rows, Dictionary<Vector2i, string> slots, string paidExpected)

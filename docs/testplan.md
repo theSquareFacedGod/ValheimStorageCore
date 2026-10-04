@@ -24,8 +24,9 @@ Just follow the boxes. When done, tell Claude **"test done"** – Claude reads t
    storagecore_selftest run
    ```
    then press **F5** again to close the console.
-4. Watch: a vault and a forge appear in front of you, change, and disappear again (a few seconds).
-5. A message in the middle of the screen says **"Storage Core self-test: 16/16 passed"**
+4. Watch: a vault, a forge, a core and a chest appear in front of you, change, and disappear again (a few seconds).
+   A message "Taking the materials from the Storage Core chests - place again" may flash: that is part of the test.
+5. A message in the middle of the screen says **"Storage Core self-test: 18/18 passed"**
    (or how many failed).
 6. Quit the game. Say **"test done"**.
 

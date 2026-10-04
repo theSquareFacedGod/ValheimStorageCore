@@ -38,9 +38,12 @@ alone; that stays manual (`docs/testplan.md`, two players / local dedicated serv
 | S13 | `InvUtil.MoveInto` a style-1 stack next to a half stack of style 0 (temporary inventory) | two stacks, styles kept apart (Valheim's public `AddItem(item, slot)` would merge them) |
 | S14 | Test network with its own chest + vault (both 10 Stone), deposit 20 Stone with VaultsFirst forced on (no config write) | vault 30, chest 10 |
 | S15 | Chest also gets 5 Wood, `MoveIntoVaults` | 2 stacks moved, chest empty and reported, vault 40 Stone / 5 Wood |
+| S16 | Building from a chest another player holds (simulated): test core + chest with 10 of a test item no chest in range holds; the chest's ZDO owner is set to a fake client id (all within one frame - Valheim gives chests of absent players back after up to 2 s); a test piece costs 6 | `HaveRequirements` counts them, `TryPlacePiece_Prefix` refuses, the chest is asked for (pending), nothing taken |
+| S17 | The test hands the chest back (owner = this client), placing again + `ConsumeResources` like Valheim after placing | allowed, claim finished, 4 left in the chest, inventory unchanged |
 | S12 | Cleanup + player inventory snapshot | all test objects gone, player inventory identical to the start |
 
-End: `[SelfTest] 16/16 passed` (S11b = removal of the no-cost vault, S13 = item styles, S14 = vaults first, S15 = Move into vaults), plus an on-screen message with the result.
+End: `[SelfTest] 18/18 passed` (S11b = removal of the no-cost vault, S13 = item styles, S14 = vaults first, S15 = Move into vaults, S16/S17 = building from another player's chest), plus an on-screen message with the result.
+S16/S17 report "skipped" (counted as passed) when building/stations do not use chests or Valheim Plus 'Craft From Chest' is on.
 
 ## Code changes needed
 - `SelfTest.cs` (new): command registration, the steps as a coroutine on the plugin (`StartCoroutine`, waits a few

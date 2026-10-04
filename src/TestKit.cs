@@ -29,13 +29,17 @@ namespace StorageCore
             return go;
         }
 
-        /// <summary>A new item stack from a prefab name (stack capped at the item's max stack size).</summary>
+        /// <summary>
+        /// A new item stack from a prefab name (stack capped at the item's max stack size), made for the current world
+        /// level like Inventory.AddItem does - crafting and building only count items of that level or higher.
+        /// </summary>
         public static ItemDrop.ItemData Make(string prefab, int stack)
         {
             var go = ObjectDB.instance.GetItemPrefab(prefab);
             var it = go.GetComponent<ItemDrop>().m_itemData.Clone();
             it.m_dropPrefab = go;
             it.m_stack = Mathf.Min(stack, it.m_shared.m_maxStackSize);
+            it.m_worldLevel = Game.m_worldLevel;
             return it;
         }
 
