@@ -252,10 +252,10 @@ sender. Older clients read the fields they know and ignore the rest.
   upgrader stations, Deep North vault tier.
 
 ## 7. Next steps (suggested order)
-1. Release 1.2.0: merge `vaults` into `main`, final `build-quick.bat`, zip check, tag `v1.2.0`, upload to Thunderstore,
-   make the GitHub repo public (issue forms in `.github/ISSUE_TEMPLATE/`, Thunderstore `website_url` points to GitHub).
+1. Done 2026-10-04: 1.2.0 released on Thunderstore (tag `v1.2.0`), GitHub repo public with issue forms
+   (`.github/ISSUE_TEMPLATE/`), Thunderstore `website_url` points to GitHub. Only branch: `main`.
 2. When a friend is available: `storagecore_mptest` + hand checks L3/L5 (building/crafting together).
-3. Then: answer issues; pick the next feature from §6 with the user.
+3. Answer issues; pick the next feature from §6 with the user.
 
 ## 8. Asset status
 | Asset | Status |
