@@ -300,6 +300,7 @@ namespace StorageCore
                 else if (kind == KindReady && _awaitingServer && sender == serverUid)
                 {
                     _friend = sender; _friendVersion = text;
+                    _dedicated = true; // already now: the server's first log lines arrive right after this
                     _awaitingServer = false;
                 }
                 else if (kind == KindRefused && _awaitingServer && sender == serverUid)
