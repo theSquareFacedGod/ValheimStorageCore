@@ -1,5 +1,10 @@
 # Multiplayer test plan – Storage Core 1.2.0
 
+Two ways:
+- **Solo, with a local dedicated server** (no friend needed, ~3 minutes once set up) – see the section *Solo test* at the
+  end. Tests the multiplayer behaviour between your game and a real server, and the dedicated server itself.
+- **With a friend** in a world you host (below) – also covers what only a second *player* can do (L1–L5).
+
 Two players: **You** (host – you start the world) and **Friend** (joins).
 The mod tests itself: one command each, about **1 minute**, then 5 short things to look at. About 10 minutes in total.
 Only **your** log is needed – your friend sends nothing.
@@ -30,10 +35,11 @@ Stand next to each other on **flat, open ground** (the test builds 5 things in a
 | Friend | open the chat (Enter) and type `/storagecore_mptest join` – no console or devcommands needed |
 | You | console (F5): `devcommands`, then `storagecore_mptest run` |
 
-**Look for:** at the end, a message in the middle of your screen: **"Storage Core MP test: 12/12 passed"**.
+**Look for:** at the end, a message in the middle of your screen: **"Storage Core MP test: 13/13 passed"**.
 Your friend sees *"version mismatch … 0.0.0-mptest"* during the test – that is part of the test (expected).
 
-What it checks, for the record: same version (MP1), the version warning (MP2), taking from the friend's chest (MP3–MP4),
+What it checks, for the record: the friend has all pieces and the same settings (MP0), same version (MP1), the version
+warning (MP2), taking from the friend's chest (MP3–MP4),
 a chest the friend has open is refused (MP5–MP6), a vault upgrade is seen by the friend (MP7), storing at the same
 moment loses or doubles nothing (MP8), the core colour reaches the friend (MP9), the friend's *Drop all* (MP10),
 removing a vault the friend owns + refund (MP11), everything cleaned up (MP12).
@@ -63,3 +69,32 @@ state of the cores and chests around you into the log.
 
 ## When you are done
 Tell Claude **"mp test done"** plus the numbers (L1–L5) that looked wrong. Claude reads your log.
+
+---
+
+## Solo test – your game + a local dedicated server
+
+The server plays the second side of MP0–MP12 (it holds chests, opens one, stores at the same moment, drops a vault's
+items ...), with real network traffic between your game and the server, and MP0 checks the dedicated server itself
+(Storage Core loaded, all pieces registered without graphics, the same settings). It cannot do what needs a second
+*player* (L1–L5); the self-test's S16/S17 cover the building logic of L3.
+
+**Once (about 10 minutes):**
+1. Steam → Library → filter **Tools** → install **Valheim Dedicated Server** (free).
+2. Close Valheim, double-click `build-quick.bat`.
+3. Double-click `tools\setup-test-server.bat`. It copies BepInEx (from your r2modman profile) and the new Storage Core
+   into the server folder – none of your other mods – turns on the test switch in the **server's** config, and makes
+   `start-test-server.bat` in the project folder (a private test world with its own password, not listed publicly;
+   your real worlds are not touched). It shows the password at the end.
+
+**Each test (about 3 minutes):**
+1. Double-click `start-test-server.bat`. Wait until the window shows *"Game server connected"* (about a minute).
+   If Windows asks about network access for valheim_server, allow it (private networks).
+2. Start Valheim with r2modman → Start game → **Join game** → **Join IP** → `127.0.0.1:2456` → the password.
+3. Stand on flat, open ground. Console (F5): `storagecore_mptest run` (no devcommands needed).
+4. **Look for:** *"Storage Core MP test: 13/13 passed (server as the second player)"*.
+5. Close the server window when done. Tell Claude **"solo mp test done"** – the server's lines are in your log as
+   `[Server]` lines (only this mod's lines).
+
+After every new `build-quick.bat`, run `tools\setup-test-server.bat` again so the server gets the new version too.
+On a real server leave `AllowMpTestOnServer` off (it is off by default) – the test only works in worlds named *test*.

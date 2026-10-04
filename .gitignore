@@ -16,3 +16,7 @@ build.log
 
 # test logs from other players (contain Steam names) - never commit
 logs/
+
+# local test server (made by tools\setup-test-server.bat: contains local paths and its password)
+/start-test-server.bat
+/test-server/

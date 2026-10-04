@@ -7,20 +7,28 @@ using UnityEngine;
 namespace StorageCore
 {
     /// <summary>
-    /// Console command "storagecore_mptest": an automated multiplayer test for two players in a player-hosted world.
-    /// The friend types "storagecore_mptest join" (no devcommands needed) and stands next to the host; the host types
-    /// "storagecore_mptest run" (devcommands, world name with "test"). The host's client then drives every check, asks
-    /// the friend's client to act or report over the RPC StorageCore_MpTest, and writes "[MPTest] MPx PASS/FAIL" lines
-    /// for both sides into the HOST's log - no log file has to be sent. The friend's client only answers requests from
-    /// the host it joined, only for 30 minutes after "join", and only touches the test objects it is sent.
-    /// Steps and expected results: docs/mp-testplan.md.
+    /// Console command "storagecore_mptest": an automated multiplayer test between two clients. One side drives every
+    /// check ("run"), the other answers requests over the RPC StorageCore_MpTest, and "[MPTest] MPx PASS/FAIL" lines for
+    /// both sides go into the driver's log - no log file has to be sent.
+    ///   - Player-hosted world: the friend types "storagecore_mptest join" (no devcommands needed), the host types
+    ///     "storagecore_mptest run" (devcommands, world name with "test").
+    ///   - Dedicated server (solo test): the player types "storagecore_mptest run" and the server is the second side. The
+    ///     server only agrees with AllowMpTestOnServer = true in its config and a world name with "test"; for the test it
+    ///     loads the area around the test spot (a dedicated server normally loads nothing near players).
+    /// The answering side only answers requests from the side it joined, for a limited time, only for the test objects it
+    /// is sent, and copies its own Storage Core log lines to the driver meanwhile. Steps: docs/mp-testplan.md.
     /// </summary>
     internal static class MpTest
     {
         private const string Command = "storagecore_mptest";
         private const string Rpc = "StorageCore_MpTest";
         private const string FakeVersion = "0.0.0-mptest";
-        private const int KindRequest = 0, KindReply = 1, KindReady = 2, KindFinished = 3, KindLog = 4;
+        private const int KindRequest = 0, KindReply = 1, KindReady = 2, KindFinished = 3, KindLog = 4, KindHello = 5, KindRefused = 6;
+
+        // dedicated server as the second side (driver: this client; server: the session it answers)
+        private static bool _dedicated, _awaitingServer, _serverSession;
+        private static string _serverRefusal;
+        private static Vector3 _savedReferencePosition;
 
         private static bool _registered;
 
@@ -53,11 +61,13 @@ namespace StorageCore
             public void Dispose() { }
         }
 
-        /// <summary>Friend side, every frame: sends the collected log lines to the host twice a second.</summary>
+        /// <summary>Answering side, every frame: sends the collected log lines to the driver twice a second; ends a server session.</summary>
         public static void Tick()
         {
+            if (_serverSession && (ZNet.instance == null || ZNet.instance.GetPeer(_host) == null || Time.time > _armedUntil + 10f))
+                EndServerSession("the player left or the test timed out");
             if (!_forwarding) return;
-            if (Time.time > _forwardUntil || ZNet.instance == null || ZNet.instance.GetServerPeer() == null)
+            if (Time.time > _forwardUntil || ZNet.instance == null || ZNet.instance.GetPeer(_host) == null)
             {
                 _forwarding = false;
                 lock (Outbox) Outbox.Clear();
@@ -106,6 +116,8 @@ namespace StorageCore
         {
             _host = 0; _armedUntil = -1f; _friend = 0; _friendVersion = null;
             _forwarding = false;
+            _dedicated = _awaitingServer = _serverSession = false;
+            _serverRefusal = null;
             lock (Outbox) Outbox.Clear();
             try { ZRoutedRpc.instance?.Register(Rpc, new Action<long, ZPackage>(OnRpc)); }
             catch (Exception e) { Plugin.Log.LogWarning($"MP test disabled: {e.Message}"); }
@@ -127,33 +139,120 @@ namespace StorageCore
             }
             if (sub == "run")
             {
+                if (ZNet.instance != null && !ZNet.instance.IsServer() && ZNet.instance.IsCurrentServerDedicated())
+                {
+                    if (_running || _awaitingServer) { Say("The MP test is already running."); return; }
+                    Plugin.Instance.StartCoroutine(RunWithServer(Player.m_localPlayer, Say));
+                    return;
+                }
                 string why = WhyNot();
                 if (why != null) { Say("MP test refused: " + why); return; }
+                _dedicated = false;
                 Plugin.Instance.StartCoroutine(Run(Player.m_localPlayer));
                 Say("MP test started - about one minute, stay close together.");
                 return;
             }
-            Say("Two-player test of Storage Core (player-hosted world whose name contains 'test'):");
-            Say($"  1. Friend: '{Command} join' (stand next to the host)");
-            Say($"  2. Host: 'devcommands', then '{Command} run'");
-            Say("Everything is built in front of the host and removed again; results go into the host's log.");
+            Say("Two-player test of Storage Core (world whose name contains 'test'):");
+            Say($"  Hosted game: 1. Friend: '{Command} join' (next to the host)  2. Host: 'devcommands', then '{Command} run'");
+            Say($"  Dedicated server (solo): '{Command} run' - the server is the second player (needs AllowMpTestOnServer on the server)");
+            Say("Everything is built in front of you and removed again; results go into your log.");
         }
 
-        private static void Join(Action<string> say)
+        /// <summary>Solo test on a dedicated server: ask the server to be the second side, then run the same steps.</summary>
+        private static IEnumerator RunWithServer(Player p, Action<string> say)
         {
-            if (ZNet.instance == null || Player.m_localPlayer == null) { say("Join a world first."); return; }
-            if (ZNet.instance.IsServer()) { say("You are the host: your friend types 'join', you type 'run'."); return; }
             var server = ZNet.instance.GetServerPeer();
-            if (server == null) { say("Not connected to a host."); return; }
-            _host = server.m_uid;
-            _armedUntil = Time.time + 30f * 60f;
-            _forwardUntil = _armedUntil;
+            if (p == null || server == null || ZNetScene.instance == null) { say("Join the server first."); yield break; }
+            _awaitingServer = true;
+            _serverRefusal = null;
+            _friend = 0;
+            var spot = p.transform.position + p.transform.forward * 4f;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            Send(server.m_uid, KindHello, 0, Plugin.ModVersion, $"{spot.x.ToString(inv)};{spot.y.ToString(inv)};{spot.z.ToString(inv)}", true, null);
+            say("Asking the server to be the second player ...");
+            float until = Time.time + 6f;
+            while (_awaitingServer && Time.time < until) yield return null;
+            if (_awaitingServer)
+            {
+                _awaitingServer = false;
+                say("MP test refused: the server did not answer. It needs Storage Core 1.2.0 or newer with AllowMpTestOnServer = true " +
+                    "in its StorageCore.cfg (see docs/mp-testplan.md).");
+                yield break;
+            }
+            if (_serverRefusal != null) { say("MP test refused by the server: " + _serverRefusal); yield break; }
+            _dedicated = true;
+            say("MP test started with the server as the second player - about one minute, stay where you are.");
+            yield return Plugin.Instance.StartCoroutine(Run(p));
+        }
+
+        // ------------------------------------------------------------------ dedicated server side
+        private static void ServerHello(long sender, string version, string spotText)
+        {
+            string why = null;
+            if (!ZNet.instance.IsDedicated()) why = "this is not a dedicated server (in a hosted game the friend types 'join')";
+            else if (!ModConfig.AllowMpTestOnServer.Value) why = "AllowMpTestOnServer is off in the server's StorageCore.cfg";
+            else if ((ZNet.instance.GetWorldName() ?? "").IndexOf("test", StringComparison.OrdinalIgnoreCase) < 0)
+                why = "the server's world name does not contain 'test'";
+            else if (_serverSession && _host != sender && ZNet.instance.GetPeer(_host) != null)
+                why = "another player is running the MP test with this server right now";
+            if (why != null)
+            {
+                Plugin.Log.LogInfo("[MPTest] Refused a test request: " + why);
+                Send(sender, KindRefused, 0, why, "", false, null);
+                return;
+            }
+            if (!_serverSession) _savedReferencePosition = ZNet.instance.GetReferencePosition();
+            _serverSession = true;
+            _host = sender;
+            _armedUntil = Time.time + 10f * 60f;
+            // A dedicated server only loads (instantiates) the area around its reference position, normally the world
+            // centre. Point it at the test spot so the test objects exist here too and the server can act on them.
+            var parts = (spotText ?? "").Split(';');
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (parts.Length == 3 && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out float x) &&
+                float.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out float y) &&
+                float.TryParse(parts[2], System.Globalization.NumberStyles.Float, inv, out float z))
+                ZNet.instance.SetReferencePosition(new Vector3(x, y, z));
+            StartForwarding(_armedUntil);
+            Plugin.Log.LogInfo($"[MPTest] A player started the MP test with this server (Storage Core {version}); the test spot is loaded");
+            Send(sender, KindReady, 0, Plugin.ModVersion, "server", true, null);
+        }
+
+        private static void EndServerSession(string why)
+        {
+            if (!_serverSession) return;
+            _serverSession = false;
+            _armedUntil = -1f;
+            if (ZNet.instance != null) ZNet.instance.SetReferencePosition(_savedReferencePosition);
+            _forwardUntil = Mathf.Min(_forwardUntil, Time.time + 5f); // the last lines (cleanup) still reach the player
+            Plugin.Log.LogInfo($"[MPTest] MP test session ended ({why}); the server is back to normal");
+        }
+
+        private static void StartForwarding(float until)
+        {
+            _forwardUntil = until;
             if (!_listenerAdded)
             {
                 BepInEx.Logging.Logger.Listeners.Add(new Forwarder());
                 _listenerAdded = true;
             }
             _forwarding = true;
+        }
+
+        private static void Join(Action<string> say)
+        {
+            if (ZNet.instance == null || Player.m_localPlayer == null) { say("Join a world first."); return; }
+            if (ZNet.instance.IsServer()) { say("You are the host: your friend types 'join', you type 'run'."); return; }
+            if (ZNet.instance.IsCurrentServerDedicated())
+            {
+                say($"On a dedicated server type '{Command} run' yourself: the server is the second player.");
+                return;
+            }
+            var server = ZNet.instance.GetServerPeer();
+            if (server == null) { say("Not connected to a host."); return; }
+            _host = server.m_uid;
+            _armedUntil = Time.time + 30f * 60f;
+            StartForwarding(_armedUntil);
             Send(_host, KindReady, 0, Plugin.ModVersion, "", true, null); // no player name: the host's log stays free of it
             say("Ready for the MP test (30 minutes). Stay next to the host; the host now types 'storagecore_mptest run'.");
             say("Your Storage Core log lines are copied into the host's log meanwhile (only this mod's lines, no names). " +
@@ -199,20 +298,38 @@ namespace StorageCore
                 var objects = new ZDOID[n];
                 for (int i = 0; i < n; i++) objects[i] = pkg.ReadZDOID();
 
-                if (kind == KindReady && ZNet.instance != null && ZNet.instance.IsServer())
+                if (ZNet.instance == null) return;
+                long serverUid = ZNet.instance.GetServerPeer()?.m_uid ?? 0;
+                if (kind == KindReady && ZNet.instance.IsServer())
                 {
+                    if (ZNet.instance.IsDedicated()) return; // on a dedicated server the player runs the test (KindHello)
                     _friend = sender; _friendVersion = text;
                     Plugin.Log.LogInfo($"[MPTest] Your friend joined the MP test (Storage Core {text})");
                     Util.Message("MP test: your friend is ready - type 'devcommands' and 'storagecore_mptest run'", true);
                 }
+                else if (kind == KindReady && _awaitingServer && sender == serverUid)
+                {
+                    _friend = sender; _friendVersion = text;
+                    _awaitingServer = false;
+                }
+                else if (kind == KindRefused && _awaitingServer && sender == serverUid)
+                {
+                    _serverRefusal = text;
+                    _awaitingServer = false;
+                }
+                else if (kind == KindHello && ZNet.instance.IsServer()) ServerHello(sender, text, arg);
                 else if (kind == KindReply && sender == _friend) Replies[id] = new KeyValuePair<bool, string>(ok, text);
                 else if (kind == KindLog && sender == _friend)
-                    foreach (var line in text.Split('\n')) Plugin.Log.LogInfo("[Friend] " + line);
+                {
+                    string tag = _dedicated ? "[Server] " : "[Friend] ";
+                    foreach (var line in text.Split('\n')) Plugin.Log.LogInfo(tag + line);
+                }
                 else if (kind == KindFinished && sender == _host)
                 {
                     _armedUntil = -1f;
                     VersionCheck.Forget(_host); // the fake version must not hide a real warning later
-                    Util.Message("Storage Core MP test finished - the results are in the host's log", true);
+                    if (_serverSession) EndServerSession("finished");
+                    else Util.Message("Storage Core MP test finished - the results are in the host's log", true);
                 }
                 else if (kind == KindRequest && sender == _host && Time.time < _armedUntil) Handle(sender, id, text, objects, arg);
             }
@@ -236,11 +353,18 @@ namespace StorageCore
                         bool warned = VersionCheck.LastWarningVersion == arg && Time.time - VersionCheck.LastWarningAt < 15f;
                         Reply(warned, warned ? "the version warning was shown" : "no version warning");
                         break;
+                    case "info": // MP0: this side's pieces and the settings it uses
+                    {
+                        var names = new[] { CorePiece.PrefabName, CorePiece.TallPrefabName, CorePiece.ClassicPrefabName, VaultPiece.PrefabName };
+                        int found = names.Count(n => ZNetScene.instance != null && ZNetScene.instance.GetPrefab(n) != null);
+                        Reply(found == names.Length, $"{found}/{names.Length} pieces|{(Util.Headless ? "no graphics" : "graphics")}|{Diagnostics.SyncedSettings()}");
+                        break;
+                    }
                     case "claim":
                     {
                         var c = C(0);
                         Util.GetNView(c)?.ClaimOwnership();
-                        Reply(c != null && Util.IsOwner(c), c == null ? "chest not found" : $"owner: {(Util.IsOwner(c) ? "friend" : "not friend")}");
+                        Reply(c != null && Util.IsOwner(c), c == null ? "chest not found" : $"owner: {(Util.IsOwner(c) ? "the answering side" : "not the answering side")}");
                         break;
                     }
                     case "fill": // "Prefab:amount", claims the chest first
@@ -268,7 +392,7 @@ namespace StorageCore
                         var c = C(0);
                         if (c == null) { Reply(false, "chest not found"); break; }
                         Util.GetNView(c)?.ClaimOwnership();
-                        c.SetInUse(arg == "1");
+                        SetInUse(c, arg == "1");
                         Reply(c.IsInUse() == (arg == "1"), $"in use: {c.IsInUse()}");
                         break;
                     }
@@ -323,6 +447,19 @@ namespace StorageCore
         }
 
         private static GameObject Find(ZDOID id) => ZNetScene.instance != null ? ZNetScene.instance.FindInstance(id) : null;
+
+        private static readonly System.Reflection.FieldInfo InUseField = HarmonyLib.AccessTools.Field(typeof(Container), "m_inUse");
+
+        /// <summary>
+        /// Like the chest window being open (or closed). Container.SetInUse plays its effects for the local player, which a
+        /// dedicated server does not have, so the server sets the same two values (field and ZDO) directly.
+        /// </summary>
+        private static void SetInUse(Container c, bool on)
+        {
+            if (Player.m_localPlayer != null) { c.SetInUse(on); return; }
+            InUseField?.SetValue(c, on);
+            Util.GetZDO(c)?.Set(ZDOVars.s_inUse, on ? 1 : 0);
+        }
 
         // ------------------------------------------------------------------ host side helpers
         private static void Result(string step, bool ok, string detail)
@@ -391,7 +528,7 @@ namespace StorageCore
             return n;
         }
 
-        private static string Detail(string fallback = "no answer from the friend") =>
+        private static string Detail(string fallback = "no answer from the other side") =>
             _reply.HasValue ? _reply.Value.Value : fallback;
 
         private static bool ReplyOk => _reply.HasValue && _reply.Value.Key;
@@ -428,7 +565,8 @@ namespace StorageCore
             var start = TestKit.Counts(p.GetInventory());
             var rot = Quaternion.LookRotation(-p.transform.forward.normalized, Vector3.up);
             var spot = p.transform.position + p.transform.forward * 4f;
-            Info($"Started in world '{ZNet.instance.GetWorldName()}' at {spot:F1}.");
+            Info(_dedicated ? $"Started with the dedicated server as the second player at {spot:F1}."
+                            : $"Started with your friend in world '{ZNet.instance.GetWorldName()}' at {spot:F1}.");
             Util.Message("Storage Core MP test running ...", true);
 
             var stack = new Stack<IEnumerator>();
@@ -476,7 +614,8 @@ namespace StorageCore
             }
             if (_friend != 0) Send(_friend, KindFinished, 0, "", "", true, null);
             int total = _pass + _fail;
-            string summary = $"{_pass}/{total} passed" + (_fail > 0 ? $", {_fail} FAILED - see [MPTest] lines in the log" : "");
+            string summary = $"{_pass}/{total} passed" + (_dedicated ? " (server as the second player)" : "") +
+                             (_fail > 0 ? $", {_fail} FAILED - see [MPTest] lines in the log" : "");
             Info("Result: " + summary);
             Util.Message("Storage Core MP test: " + summary, true);
             _running = false;
@@ -484,15 +623,27 @@ namespace StorageCore
 
         private static IEnumerator Steps(Player p, Vector3 spot, Quaternion rot)
         {
+            string other = _dedicated ? "the server" : "the friend";
+
+            // MP0 the other side has all Storage Core pieces and uses the same settings as this side (synced from the
+            // server/host); on a dedicated server also whether it built the pieces without graphics
+            yield return Ask("info", "", 10f);
+            var info = Detail("").Split('|');
+            string mine = Diagnostics.SyncedSettings();
+            bool sameSettings = info.Length == 3 && info[2] == mine;
+            Result("MP0", ReplyOk && sameSettings,
+                info.Length == 3 ? $"{other}: {info[0]}, {info[1]}; settings {(sameSettings ? "the same" : $"DIFFERENT - {other}: {info[2]} / here: {mine}")}"
+                                 : $"{other}: {Detail()}");
+
             // MP1 same version
-            Result("MP1", _friendVersion == Plugin.ModVersion, $"host {Plugin.ModVersion}, friend {_friendVersion}");
+            Result("MP1", _friendVersion == Plugin.ModVersion, $"this side {Plugin.ModVersion}, {other} {_friendVersion}");
 
             // MP2 the version warning reaches the friend (fake version through the real version RPC)
             yield return Ask("forgetversion", "", 10f);
             ZRoutedRpc.instance.InvokeRoutedRPC(_friend, VersionCheck.Rpc, FakeVersion, true);
             yield return Wait(1f);
             yield return Ask("versioncheck", FakeVersion, 10f);
-            Result("MP2", ReplyOk, $"fake version {FakeVersion} sent to the friend: {Detail()} (the friend saw a mismatch message - expected)");
+            Result("MP2", ReplyOk, $"fake version {FakeVersion} sent to {other}: {Detail()} ({other} logged a mismatch warning - expected)");
 
             // MP3 setup: two chests, a vault, a forge and an obelisk core; the friend takes chest B and fills it
             var chestPrefab = ZNetScene.instance.GetPrefab("piece_chest_wood");
@@ -510,14 +661,28 @@ namespace StorageCore
             var goV = Spawn(vaultPrefab, At(0f), rot, p);
             Spawn(forgePrefab, At(2.5f), rot, p);
             var goC = Spawn(corePrefab, At(5f), rot, p);
-            yield return Wait(1.5f); // Awake/Start here, the objects reach the friend
+            yield return Wait(1.5f); // Awake/Start here, the objects reach the other side
             var A = goA.GetComponent<Container>();
             var B = goB.GetComponent<Container>();
             var V = goV.GetComponent<Container>();
+            // the other side must have created the objects too (a dedicated server first loads the test spot)
+            var unseen = new List<string>();
+            foreach (var go in new[] { goA, goB, goV, goC })
+            {
+                float seenUntil = Time.time + 8f;
+                while (true)
+                {
+                    yield return Ask("exists", "", 5f, go);
+                    if (Detail("") == "yes") break;
+                    if (Time.time >= seenUntil) { unseen.Add(go.name); break; }
+                    yield return Wait(0.5f);
+                }
+            }
+            if (unseen.Count > 0) Info($"{other} does not see: {string.Join(", ", unseen.ToArray())} (the next steps will fail)");
             yield return Ask("fill", "Stone:10", 10f, goB);
             bool filled = ReplyOk;
             yield return WaitFor(() => !Util.IsOwner(B) && CountIn(B, "Stone") == 10, 6f);
-            Result("MP3", filled && _waitOk, $"friend took chest B and put 10 Stone in: {Detail()}; host sees owner friend: {!Util.IsOwner(B)}, Stone {CountIn(B, "Stone")}");
+            Result("MP3", filled && _waitOk, $"{other} took chest B and put 10 Stone in: {Detail()}; you see {other} as its holder: {!Util.IsOwner(B)}, Stone {CountIn(B, "Stone")}");
             var net = new StorageNetwork { Center = spot };
             net.All.Add(A); net.All.Add(B); net.All.Add(V);
 
@@ -526,7 +691,7 @@ namespace StorageCore
             int taken4 = _taken;
             yield return Wait(1.5f);
             yield return Ask("count", "Stone", 10f, goB);
-            Result("MP4", taken4 == 10 && ReplyOk && Detail() == "0", $"host took {taken4} of 10 from the friend's chest; friend sees {Detail()} Stone left (expected 0)");
+            Result("MP4", taken4 == 10 && ReplyOk && Detail() == "0", $"you took {taken4} of 10 from the chest {other} held; {other} sees {Detail()} Stone left (expected 0)");
 
             // MP5 the friend opens the chest (in use): the host must get nothing
             yield return Ask("fill", "Stone:5", 10f, goB);
@@ -534,13 +699,13 @@ namespace StorageCore
             bool inUse = ReplyOk;
             yield return WaitFor(() => !Util.IsOwner(B) && Util.GetZDO(B)?.GetInt(ZDOVars.s_inUse, 0) == 1 && CountIn(B, "Stone") == 5, 6f);
             yield return Take(net, B, "Stone", 5);
-            Result("MP5", inUse && _waitOk && _taken == 0, $"chest open on the friend's side: {inUse}; host took {_taken} (expected 0 - 'in use')");
+            Result("MP5", inUse && _waitOk && _taken == 0, $"chest open on {other}'s side: {inUse}; you took {_taken} (expected 0 - 'in use')");
 
             // MP6 the friend closes it: now the host gets the items
             yield return Ask("inuse", "0", 10f, goB);
             yield return WaitFor(() => Util.GetZDO(B)?.GetInt(ZDOVars.s_inUse, 0) == 0, 6f);
             yield return Take(net, B, "Stone", 5);
-            Result("MP6", ReplyOk && _taken == 5, $"chest closed: {ReplyOk}; host took {_taken} (expected 5)");
+            Result("MP6", ReplyOk && _taken == 5, $"chest closed: {ReplyOk}; you took {_taken} (expected 5)");
 
             // MP7 the host upgrades the vault, the friend sees the new tier and grid
             p.SetNoPlacementCost(true);
@@ -553,7 +718,7 @@ namespace StorageCore
             string hostView = $"{Vault.Tier(V)} {V.GetInventory().GetHeight()}";
             yield return Ask("report", "", 10f, goV);
             Result("MP7", Vault.Tier(V) == 2 && ReplyOk && Detail() == hostView,
-                $"host: tier and rows '{hostView}' ({upMsg}); friend sees '{Detail()}' (expected the same, tier 2)");
+                $"you: tier and rows '{hostView}' ({upMsg}); {other} sees '{Detail()}' (expected the same, tier 2)");
 
             // MP8 both store at the same moment: nothing may be lost or doubled. Chests the other side is busy with
             // refuse; the refused part stays with its owner and is stored on the retry.
@@ -588,7 +753,7 @@ namespace StorageCore
                     if (ReplyOk && parts.Length == 2) { friendStored += int.Parse(parts[0]); friendLeft = int.Parse(parts[1]); friendNow = parts[0]; }
                     else { conserved = false; friendNow = Detail(); break; }
                 }
-                rounds.Add($"round {round}: host {Math.Max(hostNow, 0)} Stone, friend {friendNow} Wood");
+                rounds.Add($"round {round}: you {Math.Max(hostNow, 0)} Stone, {other} {friendNow} Wood");
             }
             yield return Wait(2f);
             int stoneAfter = Sum("Stone"), woodAfter = Sum("Wood");
@@ -603,7 +768,7 @@ namespace StorageCore
             yield return Wait(2f);
             yield return Ask("colour", "", 10f, goC);
             Result("MP9", ReplyOk && Detail() == colour.ToString(),
-                $"host set {colour:X6}; friend sees {(int.TryParse(Detail(), out int col) ? col.ToString("X6") : Detail())}");
+                $"you set {colour:X6}; {other} sees {(int.TryParse(Detail(), out int col) ? col.ToString("X6") : Detail())}");
 
             // MP10 the friend drops everything from the vault into crates
             yield return Wait(1.5f);
@@ -625,7 +790,7 @@ namespace StorageCore
             foreach (var c in crates) Created.Add(c.gameObject);
             int inCrates = 0;
             foreach (var c in crates) { Util.RefreshContainer(c); inCrates += TestKit.Total(c.GetInventory()); }
-            Result("MP10", dropped && inCrates == vaultTotal, $"friend: {dropMsg}; host sees {crates.Count} crate(s) with {inCrates} items (vault had {vaultTotal})");
+            Result("MP10", dropped && inCrates == vaultTotal, $"{other}: {dropMsg}; you see {crates.Count} crate(s) with {inCrates} items (vault had {vaultTotal})");
 
             // MP11 the host removes the vault (now owned by the friend): it disappears for both, the build cost comes back
             var vPos = goV.transform.position;
@@ -640,7 +805,7 @@ namespace StorageCore
             if (free) expected = new Dictionary<string, int>();
             string dd = TestKit.Diff(expected, drops);
             Result("MP11", goV == null && Detail() == "no" && dd == "",
-                $"vault removed on the host: {goV == null}, on the friend: {(Detail() == "no" ? "yes" : Detail())}; dropped {TestKit.Text(drops)}, expected {TestKit.Text(expected)}");
+                $"vault removed here: {goV == null}, at {other}: {(Detail() == "no" ? "yes" : Detail())}; dropped {TestKit.Text(drops)}, expected {TestKit.Text(expected)}");
         }
     }
 }
