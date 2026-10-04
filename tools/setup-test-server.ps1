@@ -4,10 +4,14 @@
 #   - turns on AllowMpTestOnServer and LogEveryTransfer in the SERVER's StorageCore.cfg
 #   - writes start-test-server.bat (project folder): a private test world "storagecoretest" with a password, not
 #     listed publicly, saved in test-server\save (your real worlds are not touched)
+#   - Valheim Plus too, if your profile has it (your game refuses servers without it), with your valheim_plus.cfg
+#   - -AllMods: ALL mods and settings of the profile (if another mod also refuses servers without it); your own
+#     Storage Core copy from the profile is skipped, the server always gets the fresh build
 # Run it again after every build-quick.bat to update the server's copy of the mod.
 param(
     [string]$Profile = "$env:APPDATA\r2modmanPlus-local\Valheim\profiles\Mod2",
-    [string]$ServerDir = ""
+    [string]$ServerDir = "",
+    [switch]$AllMods
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -56,14 +60,49 @@ foreach ($file in @("winhttp.dll", "doorstop_config.ini", ".doorstop_version")) 
     elseif ($file -ne ".doorstop_version") { Fail "$file not found in the profile or the Valheim folder (it comes with BepInExPack_Valheim)." }
 }
 
-# --- Storage Core
-$plugins = Join-Path $ServerDir "BepInEx\plugins\StorageCore"
+$profilePlugins = Join-Path $Profile "BepInEx\plugins"
+$serverPlugins = Join-Path $ServerDir "BepInEx\plugins"
+$cfgDir = Join-Path $ServerDir "BepInEx\config"
+New-Item -ItemType Directory -Force $serverPlugins, $cfgDir | Out-Null
+
+# Copies one mod (its folder in the profile's plugins, or the single dll if it lies directly in plugins)
+function Copy-Mod($dllFile) {
+    $dir = $dllFile.Directory.FullName
+    if ($dir.TrimEnd('\') -eq (Resolve-Path $profilePlugins).Path.TrimEnd('\')) { Copy-Item $dllFile.FullName $serverPlugins -Force }
+    else {
+        $dest = Join-Path $serverPlugins $dllFile.Directory.Name
+        New-Item -ItemType Directory -Force $dest | Out-Null
+        Copy-Item (Join-Path $dir "*") $dest -Recurse -Force
+    }
+}
+
+if ($AllMods) {
+    # every mod folder of the profile except Storage Core (the server gets the fresh build below), and all settings
+    foreach ($item in (Get-ChildItem $profilePlugins)) {
+        if ($item.PSIsContainer -and (Get-ChildItem $item.FullName -Recurse -Filter "StorageCore.dll" -ErrorAction SilentlyContinue)) { continue }
+        if ($item.Name -eq "StorageCore.dll") { continue }
+        Copy-Item $item.FullName $serverPlugins -Recurse -Force
+    }
+    Copy-Item (Join-Path $Profile "BepInEx\config\*") $cfgDir -Recurse -Force
+    Write-Host "All mods and settings of the profile copied (except your old Storage Core)."
+}
+else {
+    # --- Valheim Plus: a game with it refuses servers without it, so the test server gets the same copy and settings
+    $vplus = Get-ChildItem $profilePlugins -Recurse -Filter "ValheimPlus.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($vplus) {
+        Copy-Mod $vplus
+        $vcfg = Join-Path $Profile "BepInEx\config\valheim_plus.cfg"
+        if (Test-Path $vcfg) { Copy-Item $vcfg (Join-Path $cfgDir "valheim_plus.cfg") -Force }
+        Write-Host "Valheim Plus copied too, with your valheim_plus.cfg (your game refuses servers without it)."
+    }
+}
+
+# --- Storage Core (always the fresh build)
+$plugins = Join-Path $serverPlugins "StorageCore"
 New-Item -ItemType Directory -Force $plugins | Out-Null
 Copy-Item $dll (Join-Path $plugins "StorageCore.dll") -Force
 
 # --- server config: test mode + transfer log on (BepInEx adds the other settings with their defaults)
-$cfgDir = Join-Path $ServerDir "BepInEx\config"
-New-Item -ItemType Directory -Force $cfgDir | Out-Null
 $cfg = Join-Path $cfgDir "StorageCore.cfg"
 $text = if (Test-Path $cfg) { Get-Content $cfg -Raw } else { "" }
 foreach ($key in @("AllowMpTestOnServer", "LogEveryTransfer")) {
@@ -75,7 +114,13 @@ Set-Content -Path $cfg -Value $text -Encoding UTF8
 # --- start file (password made up here, only for this local test server)
 $save = Join-Path $root "test-server\save"
 New-Item -ItemType Directory -Force $save | Out-Null
-$password = "sc" + (Get-Random -Minimum 100000 -Maximum 999999)
+$startBat = Join-Path $root "start-test-server.bat"
+$password = $null
+if (Test-Path $startBat) { # keep the password of an earlier setup (Valheim remembers it)
+    $m = Select-String -Path $startBat -Pattern '-password "(sc\d+)"' | Select-Object -First 1
+    if ($m) { $password = $m.Matches[0].Groups[1].Value }
+}
+if (-not $password) { $password = "sc" + (Get-Random -Minimum 100000 -Maximum 999999) }
 $bat = @"
 @echo off
 rem Local Valheim dedicated server for Storage Core tests (made by tools\setup-test-server.bat).
@@ -86,7 +131,7 @@ echo Storage Core test server. Join with IP 127.0.0.1:2456, password $password
 echo Close this window (or press Ctrl+C) to stop the server.
 valheim_server.exe -nographics -batchmode -name "StorageCore test" -port 2456 -world "storagecoretest" -password "$password" -public 0 -savedir "$save"
 "@
-Set-Content -Path (Join-Path $root "start-test-server.bat") -Value $bat -Encoding ASCII
+Set-Content -Path $startBat -Value $bat -Encoding ASCII
 
 Write-Host ""
 Write-Host "Done." -ForegroundColor Green
