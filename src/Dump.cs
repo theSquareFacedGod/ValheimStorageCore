@@ -58,6 +58,7 @@ namespace StorageCore
                 Line(Diagnostics.SettingsSummary());
                 Line("Building/crafting: " + VanillaCrafting.StateText());
                 Line("Chest claims: " + Ownership.StateText());
+                Line("Other mods on the same game methods: " + Diagnostics.OtherModsText());
                 Line($"Loaded: {Registry.Containers.Count} chests, {Registry.Cores.Count} cores; you are near ({p.transform.position.x:0}, {p.transform.position.z:0}), " +
                      $"in build mode: {(p.InPlaceMode() ? "yes" : "no")}, no-cost mode: {(p.NoCostCheat() ? "ON" : "off")}");
 

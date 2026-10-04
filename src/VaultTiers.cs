@@ -169,9 +169,10 @@ namespace StorageCore
                     else lastRow = Mathf.Max(lastRow, p.y + 1);
                 }
                 string where = $"Rune Vault at {c.transform.position:F0}";
-                Diagnostics.Log($"[Vault] {where}: tier {tier}, grid {w}x{h} ({w * h} slots), stored rows {(stored > 0 ? stored.ToString() : "none")}, " +
-                                $"table rows {tableRows} ({(ConfigSync.FromServer ? "server" : "local")} table), {stacks} stacks / {total} items, " +
-                                $"last used row {lastRow}, owner {(Util.IsOwner(c) ? "yes" : "no")}");
+                if (Safety.Debug)
+                    Diagnostics.Log($"[Vault] {where}: tier {tier}, grid {w}x{h} ({w * h} slots), stored rows {(stored > 0 ? stored.ToString() : "none")}, " +
+                                    $"table rows {tableRows} ({(ConfigSync.FromServer ? "server" : "local")} table), {stacks} stacks / {total} items, " +
+                                    $"last used row {lastRow}, owner {(Util.IsOwner(c) ? "yes" : "no")}");
                 bool ok = true;
                 if (stored > 0 && h < Mathf.Min(stored, MaxRows))
                 {
@@ -347,7 +348,7 @@ namespace StorageCore
                     fx?.Create(vault.transform.position + Vector3.up * 0.5f, Quaternion.identity);
                 }
                 catch { }
-                Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {rows * VaultPiece.Width} slots, " +
+                if (Safety.Debug) Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {rows * VaultPiece.Width} slots, " +
                            (free ? "free (no-cost mode or a world without build costs, nothing to refund)" : $"paid {next.Cost}"));
                 done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({rows * VaultPiece.Width} slots)");
             });
@@ -394,7 +395,7 @@ namespace StorageCore
                         total += drop.m_itemData.m_stack;
                     }
                 }
-                Safety.Log($"Vault refund: {total} upgrade materials dropped ({paid})");
+                if (Safety.Debug) Safety.Log($"Vault refund: {total} upgrade materials dropped ({paid})");
             }
             catch (Exception e) { Plugin.Log.LogError(e); }
         }

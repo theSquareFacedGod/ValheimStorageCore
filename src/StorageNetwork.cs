@@ -146,7 +146,7 @@ namespace StorageCore
             }
             foreach (var c in hadItems)
                 if (c.GetInventory().NrOfItems() == 0) emptied.Add(c);
-            Safety.Log($"Move into vaults: {moves} stacks moved, {emptied.Count} chest(s) empty now");
+            if (Safety.Debug) Safety.Log($"Move into vaults: {moves} stacks moved, {emptied.Count} chest(s) empty now");
             return moves;
         }
 
@@ -321,7 +321,7 @@ namespace StorageCore
                     if (s.Key.GetInventory().RemoveItem(s.Value, n)) { removed += n; from.Add(s.Key); }
                 }
             }
-            Safety.Log($"RemoveByName {Util.Localize(name)} x{amount}: removed {removed} from {from.Count} chest{(from.Count == 1 ? "" : "s")}");
+            if (Safety.Debug) Safety.Log($"RemoveByName {Util.Localize(name)} x{amount}: removed {removed} from {from.Count} chest{(from.Count == 1 ? "" : "s")}");
             return removed;
         }
 
@@ -580,7 +580,7 @@ namespace StorageCore
             }
 
             int slotsAfter = usable.Sum(c => c.GetInventory().GetAllItems().Count);
-            Safety.Log($"Tidy: {moves} moves, {slotsBefore - slotsAfter} slots freed");
+            if (Safety.Debug) Safety.Log($"Tidy: {moves} moves, {slotsBefore - slotsAfter} slots freed");
             return slotsBefore - slotsAfter;
         }
 

@@ -197,7 +197,7 @@ namespace StorageCore
             else
             {
                 DeniedAt[c] = Time.time;
-                if (c != null) Diagnostics.Log($"[Ownership] Chest at {c.transform.position:F0} was refused or did not answer (in use by someone else)");
+                if (c != null && Safety.Debug) Diagnostics.Log($"[Ownership] Chest at {c.transform.position:F0} was refused or did not answer (in use by someone else)");
             }
 
             for (int i = Batches.Count - 1; i >= 0; i--)

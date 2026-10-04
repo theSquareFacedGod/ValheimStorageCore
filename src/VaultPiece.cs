@@ -36,6 +36,7 @@ namespace StorageCore
                 if (_prefab != null && !prefabs.Contains(_prefab)) prefabs.Add(_prefab);
                 ApplyBuildCost(ConfigSync.VaultBuildCost, prefabs);
                 AddToHammer(prefabs);
+                Diagnostics.ServerStart(prefabs); // runs after the core pieces were registered (patched first)
             }
             catch (Exception e)
             {
@@ -90,7 +91,7 @@ namespace StorageCore
             piece.m_resources = CorePiece.ParseRecipe(prefabs, ConfigSync.VaultBuildCost);
             piece.m_comfort = 0;
             piece.m_enabled = true;
-            var icon = DrawIcon();
+            var icon = Util.Headless ? null : DrawIcon(); // a dedicated server shows no build menu
             if (icon != null) piece.m_icon = icon;
 
             var nview = go.GetComponent<ZNetView>();
@@ -207,9 +208,10 @@ namespace StorageCore
                 foreach (var r in piece.m_resources)
                     if (r.m_resItem != null && !p.IsMaterialKnown(r.m_resItem.m_itemData.m_shared.m_name))
                         missing.Add(r.m_resItem.name);
-                Plugin.Log.LogInfo($"Rune Vault: in hammer {(inHammer ? "yes" : "no")} (setting BuildMenuVault {ModConfig.ShowVault.Value}), " +
-                                   $"known {(known ? "yes" : "no")}, requirements known {(station ? "yes" : "no")}, " +
-                                   $"category {piece.m_category}, materials not discovered yet: {(missing.Count > 0 ? string.Join(", ", missing.ToArray()) : "none")}");
+                if (Safety.Debug || (inHammer && !known)) // normal case quiet: only with the transfer log, or when it is not unlocked
+                    Plugin.Log.LogInfo($"Rune Vault: in hammer {(inHammer ? "yes" : "no")} (setting BuildMenuVault {ModConfig.ShowVault.Value}), " +
+                                       $"known {(known ? "yes" : "no")}, requirements known {(station ? "yes" : "no")}, " +
+                                       $"category {piece.m_category}, materials not discovered yet: {(missing.Count > 0 ? string.Join(", ", missing.ToArray()) : "none")}");
                 // Valheim only looks for newly unlocked pieces when the inventory changes, so a player who already
                 // knows workbench, wood and stone would not see the vault until picking something up. Check now.
                 if (inHammer && !known && station && missing.Count == 0)

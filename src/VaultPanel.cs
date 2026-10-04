@@ -48,7 +48,7 @@ namespace StorageCore
             IsOpen = true;
             _root.SetActive(true);
             Refresh();
-            Diagnostics.Log($"[Vault] Opened: tier {Vault.Tier(vault)}, {Vault.UsedSlots(vault)}/{Vault.TotalSlots(vault)} slots");
+            if (Safety.Debug) Diagnostics.Log($"[Vault] Opened: tier {Vault.Tier(vault)}, {Vault.UsedSlots(vault)}/{Vault.TotalSlots(vault)} slots");
         }
 
         public static void Close()
@@ -148,7 +148,7 @@ namespace StorageCore
         private static void SetStatus(string s)
         {
             if (_status != null) _status.text = s;
-            Diagnostics.Log("[Vault] " + s);
+            if (Safety.Debug) Diagnostics.Log("[Vault] " + s);
         }
 
         private static void Build()

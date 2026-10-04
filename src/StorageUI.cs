@@ -570,7 +570,7 @@ namespace StorageCore
             }
             catch { }
             float s = Mathf.Max(valheim, 120f) * Mathf.Clamp(ModConfig.ScrollSpeed.Value, 0.2f, 5f);
-            Plugin.Log.LogInfo($"Scroll speed {s} (Valheim's lists: {valheim})");
+            if (Safety.Debug) Plugin.Log.LogInfo($"Scroll speed {s} (Valheim's lists: {valheim})");
             return s;
         }
 
@@ -746,7 +746,7 @@ namespace StorageCore
         {
             _status = s;
             _statusUntil = Time.time + seconds;
-            if (!string.IsNullOrEmpty(s)) Diagnostics.Log("[Core] " + s);
+            if (Safety.Debug && !string.IsNullOrEmpty(s)) Diagnostics.Log("[Core] " + s);
         }
 
         private static void UpdateFooter()

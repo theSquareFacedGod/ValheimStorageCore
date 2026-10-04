@@ -29,6 +29,19 @@ namespace StorageCore
 
         internal static readonly Dictionary<Material, GlowSpec> GlowSpecs = new Dictionary<Material, GlowSpec>();
 
+        /// <summary>Collision of the solid body only (no roots or gems), so building next to it is easy. Also on a dedicated server.</summary>
+        private static void AddObeliskCollision(GameObject root, float scale)
+        {
+            var col = new GameObject("Collision");
+            col.layer = root.layer;
+            col.transform.SetParent(root.transform, false);
+            AddBox(col, new Vector3(0, PlinthH / 2, 0), new Vector3(PlinthSize, PlinthH, PlinthSize));
+            AddBox(col, new Vector3(0, PlinthH + StepH / 2, 0), new Vector3(StepSize, StepH, StepSize));
+            AddBox(col, new Vector3(0, ShaftY0 + ShaftH / 2, 0), new Vector3(ShaftBottom * 1.8f, ShaftH, ShaftBottom * 1.8f));
+            AddBox(col, new Vector3(0, ShaftY1 + CapH / 2, 0), new Vector3(ShaftTop * 1.6f, CapH, ShaftTop * 1.6f));
+            if (!Mathf.Approximately(scale, 1f)) col.transform.localScale = Vector3.one * scale;
+        }
+
         /// <summary>Materials of tiny parts (rivets, thin bars) that cast no shadow; glowing materials never do.</summary>
         private static readonly HashSet<Material> NoShadow = new HashSet<Material>();
 
@@ -69,6 +82,7 @@ namespace StorageCore
         /// <param name="scale">1 = the normal 2.6 m obelisk; 1.5 = the 4 m version (everything scaled).</param>
         public static void Build(GameObject root, List<GameObject> prefabs, Color glow, bool light, float scale = 1f)
         {
+            if (Util.Headless) { AddObeliskCollision(root, scale); return; } // dedicated server: no model needed
             int layer = root.layer;
             var woodSrc = FindMaterial(prefabs, "wood_pole", "wood_pole2", "wood_beam", "woodwall");
 
@@ -245,14 +259,7 @@ namespace StorageCore
                 l.shadows = LightShadows.None;
             }
 
-            // --- collision: solid body only (no roots or gems), so building next to it is easy
-            var col = new GameObject("Collision");
-            col.layer = layer;
-            col.transform.SetParent(root.transform, false);
-            AddBox(col, new Vector3(0, PlinthH / 2, 0), new Vector3(PlinthSize, PlinthH, PlinthSize));
-            AddBox(col, new Vector3(0, PlinthH + StepH / 2, 0), new Vector3(StepSize, StepH, StepSize));
-            AddBox(col, new Vector3(0, ShaftY0 + ShaftH / 2, 0), new Vector3(ShaftBottom * 1.8f, ShaftH, ShaftBottom * 1.8f));
-            AddBox(col, new Vector3(0, ShaftY1 + CapH / 2, 0), new Vector3(ShaftTop * 1.6f, CapH, ShaftTop * 1.6f));
+            AddObeliskCollision(root, scale);
 
             // Fewer draw calls: everything that does not move is merged into one mesh per material.
             CombineStatic(model, crown);
@@ -260,7 +267,6 @@ namespace StorageCore
             if (!Mathf.Approximately(scale, 1f))
             {
                 model.transform.localScale = Vector3.one * scale;
-                col.transform.localScale = Vector3.one * scale;
                 foreach (var l in model.GetComponentsInChildren<Light>(true)) l.range *= scale;
             }
 

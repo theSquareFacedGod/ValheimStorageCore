@@ -188,7 +188,7 @@ namespace StorageCore
                 .Where(c => !Util.IsOwner(c) && !Ownership.IsPending(c) && c.GetInventory().GetAllItems().Any(i => lacking.Contains(i.m_shared.m_name)))
                 .ToList();
             if (todo.Count == 0) return 0;
-            Diagnostics.Log($"[Ownership] {Util.Localize(label)}: taking over {todo.Count} chest(s) with its materials from another player");
+            if (Safety.Debug) Diagnostics.Log($"[Ownership] {Util.Localize(label)}: taking over {todo.Count} chest(s) with its materials from another player");
             Ownership.Acquire(todo, Invalidate);
             return todo.Count;
         }

@@ -112,10 +112,10 @@ namespace StorageCore
             if (obelisk)
             {
                 MakeObelisk(go, prefabs, scale);
-                var icon = LoadIcon();
+                var icon = Util.Headless ? null : LoadIcon(); // a dedicated server shows no build menu
                 if (icon != null) piece.m_icon = icon;
             }
-            else
+            else if (!Util.Headless)
             {
                 Tint(go, ModConfig.CoreTint.Value);
             }

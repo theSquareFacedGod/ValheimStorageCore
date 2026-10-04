@@ -32,10 +32,7 @@ namespace StorageCore
         public static void BuildVault(GameObject root, List<GameObject> prefabs, Color glow)
         {
             int layer = root.layer;
-            // The placement ray and building support only see the "piece" layer; the chest's root layer is not in it,
-            // which made it impossible to place a vault on top of another one.
-            int pieceLayer = LayerMask.NameToLayer("piece");
-            int colLayer = pieceLayer >= 0 ? pieceLayer : layer;
+            if (Util.Headless) { AddVaultCollision(root); return; } // dedicated server: no model needed
 
             Material stone, carved;
             var baked = StoneBake.Get(prefabs);
@@ -131,23 +128,7 @@ namespace StorageCore
                 groups.Add(g);
             }
 
-            // collision: the whole block, on the piece layer
-            var col = new GameObject("Collision");
-            col.layer = colLayer;
-            col.transform.SetParent(root.transform, false);
-            AddBox(col, new Vector3(0, VaultSize / 2, 0), new Vector3(VaultSize, VaultSize, VaultSize));
-
-            // snap points on all eight corners
-            foreach (float y in new[] { 0f, VaultSize })
-                foreach (float x in new[] { -VaultHalf, VaultHalf })
-                    foreach (float z in new[] { -VaultHalf, VaultHalf })
-                    {
-                        var sp = new GameObject("_snappoint");
-                        sp.layer = layer;
-                        sp.tag = "snappoint";
-                        sp.transform.SetParent(root.transform, false);
-                        sp.transform.localPosition = new Vector3(x, y, z);
-                    }
+            AddVaultCollision(root);
 
             CombineStatic(model, tierParts);
             for (int t = 0; t < groups.Count; t++)
@@ -158,6 +139,32 @@ namespace StorageCore
 
             // 1 m block; hidden below 0.8 % of the screen height (~100 m). The inactive tier looks are included.
             AddCulling(root, model, VaultSize, new Vector3(0, VaultHalf, 0), 0.008f);
+        }
+
+        /// <summary>
+        /// Collision of the whole block and snap points on all eight corners (also on a dedicated server). The collider is
+        /// on the "piece" layer: the placement ray and building support only see that layer; the chest's root layer is not
+        /// in it, which made it impossible to place a vault on top of another one.
+        /// </summary>
+        private static void AddVaultCollision(GameObject root)
+        {
+            int layer = root.layer;
+            int pieceLayer = LayerMask.NameToLayer("piece");
+            var col = new GameObject("Collision");
+            col.layer = pieceLayer >= 0 ? pieceLayer : layer;
+            col.transform.SetParent(root.transform, false);
+            AddBox(col, new Vector3(0, VaultSize / 2, 0), new Vector3(VaultSize, VaultSize, VaultSize));
+
+            foreach (float y in new[] { 0f, VaultSize })
+                foreach (float x in new[] { -VaultHalf, VaultHalf })
+                    foreach (float z in new[] { -VaultHalf, VaultHalf })
+                    {
+                        var sp = new GameObject("_snappoint");
+                        sp.layer = layer;
+                        sp.tag = "snappoint";
+                        sp.transform.SetParent(root.transform, false);
+                        sp.transform.localPosition = new Vector3(x, y, z);
+                    }
         }
 
         /// <summary>What the metal work of each tier is made of (bands, rivets, corner brackets, glow).</summary>

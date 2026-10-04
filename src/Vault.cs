@@ -255,13 +255,13 @@ namespace StorageCore
                     if (left > 0) DropOnGround(vault, inv);
                     if (inCrates + left != items)
                         Plugin.Log.LogWarning($"[Safety] Drop all: vault had {items} items, crates got {inCrates}, {left} dropped on the ground");
-                    Safety.Log($"Drop all: {items} items -> {crates.Count} crate(s) ({inCrates}), ground {left}");
+                    if (Safety.Debug) Safety.Log($"Drop all: {items} items -> {crates.Count} crate(s) ({inCrates}), ground {left}");
                     done?.Invoke($"Dropped {items} items into {crates.Count} crate{(crates.Count == 1 ? "" : "s")} next to the vault");
                 }
                 else
                 {
                     DropOnGround(vault, inv);
-                    Safety.Log($"Drop all: {items} items dropped on the ground (no crate prefab)");
+                    if (Safety.Debug) Safety.Log($"Drop all: {items} items dropped on the ground (no crate prefab)");
                     done?.Invoke($"Dropped {items} items on the ground next to the vault");
                 }
             });

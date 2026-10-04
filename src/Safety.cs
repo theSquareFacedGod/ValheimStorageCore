@@ -45,12 +45,13 @@ namespace StorageCore
             Inventory player, IEnumerable<Container> chests, Func<ItemDrop.ItemData, bool> match)
         {
             int diff = (after - before) - expectedDelta;
-            string name = sample != null ? Util.ItemName(sample) : "?";
             if (diff == 0)
             {
-                Log($"{op}: {name} {before} -> {after} (expected {expectedDelta:+#;-#;0}) OK");
+                // the normal case on every item move: no name lookup and no text unless the transfer log is on
+                if (Debug) Log($"{op}: {(sample != null ? Util.ItemName(sample) : "?")} {before} -> {after} (expected {expectedDelta:+#;-#;0}) OK");
                 return true;
             }
+            string name = sample != null ? Util.ItemName(sample) : "?";
 
             Plugin.Log.LogWarning($"[Safety] {op}: {name} changed by {after - before}, expected {expectedDelta}. Correcting {diff:+#;-#;0}.");
             try

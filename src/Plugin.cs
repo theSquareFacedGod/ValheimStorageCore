@@ -124,6 +124,7 @@ namespace StorageCore
         public static ConfigEntry<KeyCode> FilterChestKey;
         public static ConfigEntry<KeyCode> VaultUpgradeKey;
         public static ConfigEntry<bool> DebugLogging;
+        public static ConfigEntry<bool> AllowMpTestOnServer;
 
         // UI
         public static ConfigEntry<float> UIScale;
@@ -222,7 +223,9 @@ namespace StorageCore
             FilterChestKey = cfg.Bind("5 - Keys", "FilterChestKey", KeyCode.L,
                 "Look at a chest and press this to make it only accept the item types currently inside it. Press again to cycle through the category tags (Food, Armor, Smelter ...), then off. Shift + this key removes the filter.");
             DebugLogging = cfg.Bind("7 - Debug", "LogEveryTransfer", false,
-                "Write every take/store/craft with before/after item counts to the BepInEx log, plus the results of window actions, where building and crafting materials came from and chest claims in multiplayer. Useful for testing and bug reports.");
+                "Write every take/store/craft with before/after item counts to the BepInEx log, plus the results of window actions, where building and crafting materials came from, chest claims in multiplayer, slow actions and which other mods hook the same game code. Useful for testing and bug reports; off = almost nothing is logged.");
+            AllowMpTestOnServer = cfg.Bind("7 - Debug", "AllowMpTestOnServer", false,
+                "Dedicated server only: lets a player run 'storagecore_mptest run' with this server as the second player, to test the mod's multiplayer behaviour alone. Only works in worlds whose name contains 'test'. Leave off on real servers.");
 
             ExcludeChestKey = cfg.Bind("5 - Keys", "ExcludeChestKey", KeyCode.K,
                 "Look at a chest and press this to exclude it from (or re-include it in) nearby Storage Cores.");

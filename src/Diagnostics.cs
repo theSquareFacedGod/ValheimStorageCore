@@ -9,9 +9,9 @@ namespace StorageCore
 {
     /// <summary>
     /// Log lines that make a player's LogOutput.log useful for finding bugs. One settings summary is always written
-    /// when the player spawns; everything else only with LogEveryTransfer on, so normal logs stay quiet - except
-    /// errors caught inside hooks and actions that take noticeably long, which are always written (rate-limited).
-    /// Only item names, counts and settings are logged, never player data.
+    /// when the player spawns (and one line when a dedicated server starts); everything else only with LogEveryTransfer
+    /// on, so normal play is neither slowed down nor logged - except errors caught inside hooks (at most once a minute
+    /// per place; they cost nothing unless something breaks). Only item names, counts and settings, never player data.
     /// </summary>
     internal static class Diagnostics
     {
@@ -61,14 +61,16 @@ namespace StorageCore
         // ------------------------------------------------------------------ slow actions
         private const double SlowMs = 50.0;
 
-        public static long PerfStart() => Stopwatch.GetTimestamp();
+        /// <summary>Start of a timed action; 0 (nothing measured) when LogEveryTransfer is off.</summary>
+        public static long PerfStart() => Safety.Debug ? Stopwatch.GetTimestamp() : 0;
 
         /// <summary>
-        /// Writes "[Perf] ... took N ms" when an action took longer than 50 ms (one stuttering frame). Always on, at most
-        /// every 30 s per action, so a big base's stutter shows up in any bug report. 'details' is only built when slow.
+        /// With LogEveryTransfer on: "[Perf] ... took N ms" when an action took longer than 50 ms (one stuttering frame),
+        /// at most every 30 s per action. 'details' is only built when slow.
         /// </summary>
         public static void PerfEnd(long start, string what, Func<string> details = null)
         {
+            if (start == 0) return;
             try
             {
                 double ms = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
@@ -83,14 +85,20 @@ namespace StorageCore
         private static bool _otherModsLogged;
 
         /// <summary>
-        /// One line per session: which other mods hook the same game methods as Storage Core (crafting, building, chests,
-        /// inventory counts, input). The first thing to know for a compatibility bug report. Written at the first spawn,
-        /// when every mod has loaded.
+        /// Once per session with LogEveryTransfer on (and in storagecore_dump): which other mods hook the same game
+        /// methods as Storage Core (crafting, building, chests, inventory counts, input) - the first thing to know for a
+        /// compatibility bug report. Written at the first spawn, when every mod has loaded.
         /// </summary>
         private static void LogOtherMods()
         {
-            if (_otherModsLogged || Plugin.Harmony == null) return;
+            if (_otherModsLogged || !Safety.Debug) return;
             _otherModsLogged = true;
+            Plugin.Log.LogInfo("Other mods on the same game methods: " + OtherModsText());
+        }
+
+        public static string OtherModsText()
+        {
+            if (Plugin.Harmony == null) return "unknown";
             try
             {
                 var byOwner = new Dictionary<string, SortedSet<string>>();
@@ -105,17 +113,42 @@ namespace StorageCore
                         set.Add($"{m.DeclaringType?.Name}.{m.Name}");
                     }
                 }
-                if (byOwner.Count == 0)
-                {
-                    Plugin.Log.LogInfo("Other mods on the same game methods: none");
-                    return;
-                }
+                if (byOwner.Count == 0) return "none";
                 var parts = byOwner.OrderBy(kv => kv.Key).Select(kv =>
                     $"{kv.Key} ({string.Join(", ", kv.Value.Take(8).ToArray())}{(kv.Value.Count > 8 ? $" +{kv.Value.Count - 8} more" : "")})");
-                Plugin.Log.LogInfo("Other mods on the same game methods: " + string.Join("; ", parts.ToArray()));
+                return string.Join("; ", parts.ToArray());
             }
-            catch (Exception e) { Error("Listing other mods", e); }
+            catch (Exception e) { Error("Listing other mods", e); return "error"; }
         }
+
+        // ------------------------------------------------------------------ dedicated server
+        /// <summary>
+        /// One line when a dedicated server loads a world (servers never spawn a player, so they had no summary): version,
+        /// whether the pieces were registered, and the settings this server sends to every player.
+        /// </summary>
+        public static void ServerStart(List<UnityEngine.GameObject> prefabs)
+        {
+            try
+            {
+                if (ZNet.instance == null || !ZNet.instance.IsDedicated()) return;
+                var names = new[] { CorePiece.PrefabName, CorePiece.TallPrefabName, CorePiece.ClassicPrefabName, VaultPiece.PrefabName };
+                var missing = names.Where(n => CorePiece.Find(prefabs, n) == null).ToArray();
+                Plugin.Log.LogInfo(
+                    $"{Plugin.ModName} {Plugin.ModVersion} on a dedicated server ({(Util.Headless ? "no graphics: pieces built without models" : "with graphics")}): " +
+                    $"pieces {(missing.Length == 0 ? "all registered" : "MISSING " + string.Join(", ", missing))}; " +
+                    "settings sent to every player: " + SyncedSettings() +
+                    $"; MP test with this server: {(ModConfig.AllowMpTestOnServer.Value ? "allowed in worlds named *test*" : "off")}, transfer log {(Safety.Debug ? "on" : "off")}");
+                if (Safety.Debug) Plugin.Log.LogInfo("Other mods on the same game methods: " + OtherModsText());
+            }
+            catch (Exception e) { Error("Server summary", e); }
+        }
+
+        /// <summary>The settings a server sends to its players, in a fixed form (compared by the MP test's MP0).</summary>
+        public static string SyncedSettings() =>
+            $"radius {ConfigSync.CoreRadius.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} m, core cost {ConfigSync.BuildCost}, " +
+            $"vault cost {ConfigSync.VaultBuildCost}, vault tiers {VaultTiers.MaxTier}, stations use chests {YesNo(ConfigSync.VanillaStationsUseNetwork)}, " +
+            $"building uses chests {YesNo(ConfigSync.BuildingUsesNetwork)}, only player-built chests {YesNo(ConfigSync.OnlyPlayerBuilt)}, " +
+            $"repair needs station {YesNo(ConfigSync.RepairNeedsStation)}";
 
         // ------------------------------------------------------------------ settings summary
         private static string YesNo(bool b) => b ? "yes" : "no";

@@ -14,6 +14,13 @@ namespace StorageCore
         internal static readonly FieldInfo ContainerLoading = AccessTools.Field(typeof(Container), "m_loading");
         internal static readonly MethodInfo ContainerSave = AccessTools.Method(typeof(Container), "Save");
 
+        /// <summary>
+        /// No graphics device: a dedicated server (started with -nographics). The pieces are then built without models,
+        /// textures and icons - the server only needs their data (piece, chest grid, collision) - which keeps the server
+        /// start fast and avoids errors from materials and textures that need a graphics card.
+        /// </summary>
+        public static bool Headless => SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+
         public static ZNetView GetNView(Component c)
         {
             if (!c) return null;
@@ -74,7 +81,7 @@ namespace StorageCore
         {
             var p = Player.m_localPlayer;
             if (p) p.Message(center ? MessageHud.MessageType.Center : MessageHud.MessageType.TopLeft, msg);
-            Diagnostics.Log("[Message] " + Localize(msg));
+            if (Safety.Debug) Diagnostics.Log("[Message] " + Localize(msg));
         }
 
         public static string ItemName(ItemDrop.ItemData item) => item == null ? "" : Localize(item.m_shared.m_name);
