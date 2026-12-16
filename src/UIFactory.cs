@@ -261,6 +261,9 @@ namespace StorageCore
     /// <summary>
     /// A tiny text box that reads typed characters through IMGUI events. This works no matter
     /// which Unity input backend the game uses.
+    /// Because it is not a real Unity input field, Unity never switches the system input method (IME: Chinese Pinyin,
+    /// Japanese, Korean ...) on for it by itself, so the box does it while it has focus (GitHub issue #1). Committed
+    /// IME text arrives as normal IMGUI characters; the text still being composed is only shown, in a different colour.
     /// </summary>
     internal class SearchBox : MonoBehaviour, IPointerClickHandler
     {
@@ -292,12 +295,18 @@ namespace StorageCore
         private void Update()
         {
             if (Display == null) return;
+            UpdateIme();
             _blink += Time.unscaledDeltaTime;
             bool caret = Focused && ((int)(_blink * 2f) % 2 == 0);
             if (string.IsNullOrEmpty(Value) && !Focused)
                 Display.text = $"<color=#8a7f6e>{Placeholder}</color>";
             else
-                Display.text = Prefix + Escape(Value) + (caret ? "|" : " ");
+            {
+                string comp = Composition;
+                Display.text = Prefix + Escape(Value)
+                             + (comp.Length > 0 ? $"<color=#e8c170>{Escape(comp)}</color>" : "")
+                             + (caret ? "|" : " ");
+            }
         }
 
         private static string Escape(string s) => s.Replace("<", "‹").Replace(">", "›");
@@ -308,15 +317,18 @@ namespace StorageCore
             var e = Event.current;
             if (e == null || e.type != EventType.KeyDown) return;
 
+            // While the IME is composing (and in the frame right after it commits), Enter/Backspace/Escape belong to the
+            // IME: Enter picks the characters, Backspace edits the composition. They must not close the box or delete text.
+            bool imeBusy = Composition.Length > 0 || Time.frameCount - _lastComposingFrame <= 1;
             if (e.keyCode == KeyCode.Backspace)
             {
-                if (Value.Length > 0) SetValue(Value.Substring(0, Value.Length - 1));
+                if (!imeBusy && Value.Length > 0) SetValue(Value.Substring(0, Value.Length - 1));
                 e.Use();
                 return;
             }
             if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.Tab)
             {
-                Focused = false;
+                if (!imeBusy) Focused = false;
                 e.Use();
                 return;
             }
@@ -325,8 +337,109 @@ namespace StorageCore
             if (c != '\0' && !char.IsControl(c) && Value.Length < MaxLength)
             {
                 SetValue(Value + c);
+                if (Safety.Debug && c > 0x7f) Diagnostics.Log($"[UI] typed '{c}' (U+{(int)c:X4}) into {name}");
                 e.Use();
             }
+        }
+
+        // ------------------------------------------------------------------ IME (input method) support
+        private bool _imeOn;
+        private int _lastComposingFrame = -10;
+        private string _isComposition = "";
+        private UnityEngine.InputSystem.Keyboard _imeKeyboard;
+        private Action<UnityEngine.InputSystem.LowLevel.IMECompositionString> _onComposition;
+        private static bool _legacyInputFailed;
+
+        /// <summary>The text the IME is still composing (not yet part of Value). Empty when not composing.</summary>
+        private string Composition
+        {
+            get
+            {
+                if (!_imeOn) return "";
+                string s = _isComposition;
+                if (string.IsNullOrEmpty(s) && !_legacyInputFailed)
+                {
+                    try { s = UnityEngine.Input.compositionString; }
+                    catch { _legacyInputFailed = true; } // game runs on the new Input System only
+                }
+                if (string.IsNullOrEmpty(s)) return "";
+                _lastComposingFrame = Time.frameCount;
+                return s;
+            }
+        }
+
+        /// <summary>Switches the IME on while the box has focus and off again when it loses it. Number boxes never use it.</summary>
+        private void UpdateIme()
+        {
+            bool want = Focused && !DigitsOnly && isActiveAndEnabled;
+            if (want != _imeOn) SetIme(want);
+            if (_imeOn) PlaceImeWindow();
+        }
+
+        private void SetIme(bool on)
+        {
+            _imeOn = on;
+            _isComposition = "";
+            // New Input System (what Valheim uses): enable the IME on the keyboard and listen to the composition text.
+            try
+            {
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (on && kb != null)
+                {
+                    if (_onComposition == null) _onComposition = c => _isComposition = c.ToString() ?? "";
+                    kb.SetIMEEnabled(true);
+                    kb.onIMECompositionChange += _onComposition;
+                    _imeKeyboard = kb;
+                }
+                else if (!on && _imeKeyboard != null)
+                {
+                    _imeKeyboard.onIMECompositionChange -= _onComposition;
+                    _imeKeyboard.SetIMEEnabled(false);
+                    _imeKeyboard = null;
+                }
+            }
+            catch (Exception e) { Diagnostics.Error("IME (Input System)", e); }
+            // Old input manager: also set it in case the game has it active (throws if only the new Input System is on).
+            if (!_legacyInputFailed)
+            {
+                try { UnityEngine.Input.imeCompositionMode = on ? IMECompositionMode.On : IMECompositionMode.Auto; }
+                catch { _legacyInputFailed = true; }
+            }
+            Diagnostics.Log($"[UI] IME {(on ? "on" : "off")} for {name}");
+        }
+
+        /// <summary>Puts the IME candidate window just below the box (screen pixels, origin top-left).</summary>
+        private void PlaceImeWindow()
+        {
+            try
+            {
+                var rt = Display != null ? Display.rectTransform : transform as RectTransform;
+                if (rt == null) return;
+                var corners = new Vector3[4];
+                rt.GetWorldCorners(corners); // 0 = bottom-left
+                var canvas = rt.GetComponentInParent<Canvas>();
+                Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+                Vector2 p = RectTransformUtility.WorldToScreenPoint(cam, corners[0]);
+                var pos = new Vector2(p.x, Screen.height - p.y);
+                if (_imeKeyboard != null) _imeKeyboard.SetIMECursorPosition(pos);
+                if (!_legacyInputFailed)
+                {
+                    try { UnityEngine.Input.compositionCursorPos = pos; }
+                    catch { _legacyInputFailed = true; }
+                }
+            }
+            catch (Exception e) { Diagnostics.Error("IME position", e); }
+        }
+
+        private void OnDisable()
+        {
+            // Window closed or hidden: never leave the IME switched on for the game.
+            if (_imeOn) SetIme(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (_imeOn) SetIme(false);
         }
     }
 }

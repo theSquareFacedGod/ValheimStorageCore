@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Search box: input methods (IME) for Chinese, Japanese, Korean and other languages now work. The text being typed
+  shows in gold until it is picked, and Enter/Backspace go to the input method while it is open (GitHub issue #1).
+
 ## 1.2.0
 **Rune Vaults** – stone storage blocks for the Storage Core
 - New piece: **Rune Vault**, a 1 m stone storage block for the Storage Core (16 slots). It is filled and emptied

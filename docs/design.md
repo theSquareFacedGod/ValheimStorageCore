@@ -201,6 +201,11 @@ sender. Older clients read the fields they know and ignore the rest.
   **5/5** (pieces registered without graphics, same settings, version warning, server knows the test objects).
 
 ### Partially done / not verified
+- IME input in the core window's search box (GitHub issue #1, 2026-12-16, unreleased): `SearchBox` switches the
+  input method on while focused (Input System `Keyboard.SetIMEEnabled`, legacy `Input.imeCompositionMode` as a
+  fallback), shows the composition in gold and ignores Enter/Backspace/Esc while composing. Not yet compiled or tested
+  in game; whether the Averia font falls back to a system font for CJK characters is **unclear**. With
+  `LogEveryTransfer` on it logs `[UI] IME on/off` and every non-ASCII character typed.
 - 1.1.2 Deposit all with `AlwaysKeepEquipped = false` (equipped item taken off first): not tested in game.
 - Building/crafting together from the same chests (fix after MP hand check L3, 2026-10-03): logic covered by S16–S19,
   not re-tested with two real players (L3/L5).
@@ -256,6 +261,10 @@ sender. Older clients read the fields they know and ignore the rest.
    (`.github/ISSUE_TEMPLATE/`), Thunderstore `website_url` points to GitHub. Only branch: `main`.
 2. When a friend is available: `storagecore_mptest` + hand checks L3/L5 (building/crafting together).
 3. Answer issues; pick the next feature from §6 with the user.
+4. Open issues (2026-12-16): #1 Chinese IME in search (fix written, test pending); #2 translations (planned: English
+   defaults in code, optional per-language `key: text` file in `BepInEx/config/`, no machine translation) and SeneaL UI
+   support (closed-source UI mod that replaces the crafting window/build menu; its material counter probably does not
+   see core chests - waiting for the reporter to say what breaks).
 
 ## 8. Asset status
 | Asset | Status |
