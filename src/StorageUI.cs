@@ -51,6 +51,9 @@ namespace StorageCore
 
         private static bool TypingFocused => (_search != null && _search.Focused) || (_amount != null && _amount.Focused);
 
+        /// <summary>True while an input method (Chinese Pinyin ...) is composing in the search box: Esc then cancels the composition, not the box.</summary>
+        private static bool ImeBusy => _search != null && _search.Focused && _search.ImeBusy;
+
         private static void Unfocus()
         {
             if (_search) _search.Focused = false;
@@ -181,7 +184,7 @@ namespace StorageCore
 
             if (KeyInput.GetKeyDown(KeyCode.Escape))
             {
-                if (TypingFocused) Unfocus();
+                if (TypingFocused) { if (!ImeBusy) Unfocus(); }
                 else { Close(); return; }
             }
             if (!TypingFocused && KeyInput.GetKeyDown(KeyCode.Tab))

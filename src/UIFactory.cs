@@ -319,7 +319,7 @@ namespace StorageCore
 
             // While the IME is composing (and in the frame right after it commits), Enter/Backspace/Escape belong to the
             // IME: Enter picks the characters, Backspace edits the composition. They must not close the box or delete text.
-            bool imeBusy = Composition.Length > 0 || Time.frameCount - _lastComposingFrame <= 1;
+            bool imeBusy = ImeBusy;
             if (e.keyCode == KeyCode.Backspace)
             {
                 if (!imeBusy && Value.Length > 0) SetValue(Value.Substring(0, Value.Length - 1));
@@ -349,6 +349,14 @@ namespace StorageCore
         private UnityEngine.InputSystem.Keyboard _imeKeyboard;
         private Action<UnityEngine.InputSystem.LowLevel.IMECompositionString> _onComposition;
         private static bool _legacyInputFailed;
+        private static readonly Vector3[] Corners = new Vector3[4];
+        private Canvas _canvas;
+
+        /// <summary>
+        /// True while the IME is composing text for this box, and for one frame after it commits. Keys pressed then
+        /// (Enter, Backspace, Esc) belong to the IME, so neither the box nor the window may act on them.
+        /// </summary>
+        public bool ImeBusy => _imeOn && (Composition.Length > 0 || Time.frameCount - _lastComposingFrame <= 1);
 
         /// <summary>The text the IME is still composing (not yet part of Value). Empty when not composing.</summary>
         private string Composition
@@ -405,7 +413,7 @@ namespace StorageCore
                 try { UnityEngine.Input.imeCompositionMode = on ? IMECompositionMode.On : IMECompositionMode.Auto; }
                 catch { _legacyInputFailed = true; }
             }
-            Diagnostics.Log($"[UI] IME {(on ? "on" : "off")} for {name}");
+            if (Safety.Debug) Diagnostics.Log($"[UI] IME {(on ? "on" : "off")} for {name}");
         }
 
         /// <summary>Puts the IME candidate window just below the box (screen pixels, origin top-left).</summary>
@@ -415,11 +423,10 @@ namespace StorageCore
             {
                 var rt = Display != null ? Display.rectTransform : transform as RectTransform;
                 if (rt == null) return;
-                var corners = new Vector3[4];
-                rt.GetWorldCorners(corners); // 0 = bottom-left
-                var canvas = rt.GetComponentInParent<Canvas>();
-                Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-                Vector2 p = RectTransformUtility.WorldToScreenPoint(cam, corners[0]);
+                rt.GetWorldCorners(Corners); // 0 = bottom-left
+                if (_canvas == null) _canvas = rt.GetComponentInParent<Canvas>();
+                Camera cam = _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
+                Vector2 p = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
                 var pos = new Vector2(p.x, Screen.height - p.y);
                 if (_imeKeyboard != null) _imeKeyboard.SetIMECursorPosition(pos);
                 if (!_legacyInputFailed)
