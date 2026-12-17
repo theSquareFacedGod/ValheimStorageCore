@@ -14,7 +14,7 @@ namespace StorageCore
         public const string ModGuid = "valheim.storagecore";
         public const string ConfigFileName = "StorageCore.cfg";
         public const string ModName = "Storage Core";
-        public const string ModVersion = "1.2.0";
+        public const string ModVersion = "1.2.1";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;

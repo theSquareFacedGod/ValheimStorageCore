@@ -1,4 +1,4 @@
-# Multiplayer test plan – Storage Core 1.2.0
+# Multiplayer test plan – Storage Core 1.2.1
 
 Three parts:
 - **Alone, single player:** the self-test (`storagecore_selftest run`, see testplan.md) simulates chests of another
@@ -18,13 +18,13 @@ Only **your** log is needed – your friend sends nothing.
 
 **You:**
 1. Close Valheim, double-click `build-quick.bat`.
-2. Send your friend `dist\StorageCore-1.2.0.zip`.
-3. r2modman → Settings → *Import local mod* → `StorageCore-1.2.0.zip`.
+2. Send your friend `dist\StorageCore-1.2.1.zip`.
+3. r2modman → Settings → *Import local mod* → `StorageCore-1.2.1.zip`.
 4. Optional (more detail if something fails): in `BepInEx\config\StorageCore.cfg` set `LogEveryTransfer = true`.
 
 **Friend:**
 1. Same mods as you (at least BepInEx; Valheim Plus too if you use it).
-2. r2modman → Settings → *Import local mod* → `StorageCore-1.2.0.zip`.
+2. r2modman → Settings → *Import local mod* → `StorageCore-1.2.1.zip`.
 
 **You:** start a world whose **name contains "test"**, with **"Start server"** ticked. Friend joins.
 Stand next to each other on **flat, open ground** (the test builds 5 things in a row, 4 m in front of you).

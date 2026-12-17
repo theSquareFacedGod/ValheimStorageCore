@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 - Search box: input methods (IME) for Chinese, Japanese, Korean and other languages now work. The text being typed
   shows in gold until it is picked, and Enter/Backspace go to the input method while it is open (GitHub issue #1).
 - Fixed: Esc in the amount box closed the whole core window instead of only leaving the box.

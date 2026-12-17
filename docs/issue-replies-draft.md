@@ -3,12 +3,12 @@
 ## Issue #1 – Chinese IME input in search
 
 Thanks for the report! The search box was a custom text box that never asked Windows to switch the input method on, so
-Pinyin could not work there. This is fixed for the next version: the input method turns on while the search box is
+Pinyin could not work there. This is fixed in 1.2.1: the input method turns on while the search box is
 active, the text you are still typing is shown until you pick the characters, and Enter/Backspace go to the input method
 while it is open. The search already matches item names in your game language, so Chinese item names will be found.
 
-I can't test Chinese input myself, so if something still looks wrong after the update (for example characters showing
-as empty boxes, or the candidate window in a strange place), please tell me here, ideally with a screenshot.
+I tested it with Microsoft Pinyin (typing `mutou` and picking 木头 filters the list). If something still looks wrong for you
+(for example another input method, or characters showing as empty boxes), please tell me here, ideally with a screenshot.
 
 ## Issue #2 – Translations and SeneaL UI
 

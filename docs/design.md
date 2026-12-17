@@ -201,7 +201,7 @@ sender. Older clients read the fields they know and ignore the rest.
   **5/5** (pieces registered without graphics, same settings, version warning, server knows the test objects).
 
 ### Partially done / not verified
-- IME input in the core window's search box (GitHub issue #1, 2026-12-16, unreleased): `SearchBox` switches the
+- IME input in the core window's search box (GitHub issue #1, 2026-12-16, released in 1.2.1): `SearchBox` switches the
   input method on while focused (Input System `Keyboard.SetIMEEnabled`, legacy `Input.imeCompositionMode` as a
   fallback), shows the composition in gold and ignores Enter/Backspace/Esc while composing (the window's own Esc check
   too, via `SearchBox.ImeBusy`). With `LogEveryTransfer` on it logs `[UI] IME on/off` and every non-ASCII character
@@ -215,7 +215,7 @@ sender. Older clients read the fields they know and ignore the rest.
 - Esc in the **amount** box closed the whole core window instead of only leaving the box (older bug, found in the IME
   test). Cause, confirmed by the debug log: the box's IMGUI `OnGUI` handled Esc first and left the box, then
   `StorageUI.Tick` saw the same Esc via `ZInput.GetKeyDown` with no box focused and closed the window. Fixed
-  2026-12-17 (unreleased): a box records the frame it handled Enter/Esc/Tab (`SearchBox.KeyHandledFrame`), and the
+  2026-12-17 (1.2.1): a box records the frame it handled Enter/Esc/Tab (`SearchBox.KeyHandledFrame`), and the
   window ignores Esc/Tab for two frames after that. Tested in game: Esc in the amount box 3/3 times only left the box,
   Esc in the search box too, a plain Esc afterwards closes the window. Debug log (`LogEveryTransfer`):
   `[UI] Escape in Amount (frame N): box left` and `[UI] Esc in window (frame N): ... box used it=True`.
@@ -274,7 +274,9 @@ sender. Older clients read the fields they know and ignore the rest.
    (`.github/ISSUE_TEMPLATE/`), Thunderstore `website_url` points to GitHub. Only branch: `main`.
 2. When a friend is available: `storagecore_mptest` + hand checks L3/L5 (building/crafting together).
 3. Answer issues; pick the next feature from §6 with the user.
-4. Open issues (2026-12-16): #1 Chinese IME in search (fix written, test pending); #2 translations (planned: English
+4. 1.2.1 prepared 2026-12-17 on `main` (IME search box for #1 + amount-box Esc fix, both tested in game): upload to
+   Thunderstore, tag `v1.2.1`, post the replies in `docs/issue-replies-draft.md`, then delete that file.
+5. Open issues (2026-12-16): #1 Chinese IME in search (fixed in 1.2.1); #2 translations (planned: English
    defaults in code, optional per-language `key: text` file in `BepInEx/config/`, no machine translation) and SeneaL UI
    support (closed-source UI mod that replaces the crafting window/build menu; its material counter probably does not
    see core chests - waiting for the reporter to say what breaks).
