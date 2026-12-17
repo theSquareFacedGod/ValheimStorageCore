@@ -184,10 +184,12 @@ namespace StorageCore
 
             if (KeyInput.GetKeyDown(KeyCode.Escape))
             {
-                if (TypingFocused) { if (!ImeBusy) Unfocus(); }
+                if (Safety.Debug) Diagnostics.Log($"[UI] Esc in window (frame {Time.frameCount}): typing={TypingFocused}, imeBusy={ImeBusy}, box used it={SearchBox.KeyJustHandled}");
+                if (SearchBox.KeyJustHandled) { } // a text box already used this Esc (left the box or gave it to the IME)
+                else if (TypingFocused) { if (!ImeBusy) Unfocus(); }
                 else { Close(); return; }
             }
-            if (!TypingFocused && KeyInput.GetKeyDown(KeyCode.Tab))
+            if (!TypingFocused && !SearchBox.KeyJustHandled && KeyInput.GetKeyDown(KeyCode.Tab))
             {
                 Close();
                 return;

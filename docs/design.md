@@ -212,9 +212,13 @@ sender. Older clients read the fields they know and ignore the rest.
   Enter commits the raw letters, Korean's Esc commits the syllable), Esc afterwards unfocuses (`IME off`), game keys
   work again after closing. The amount box never turns the IME on (`mu5` gives `5`). Windows needs the language's
   "Basic typing" feature for Pinyin; without it Pinyin passes the letters through unchanged.
-- Esc in the **amount** box closed the whole core window twice in that test instead of only unfocusing the box (the
-  search box only unfocused every time). Not caused by the IME change (same code path as 1.2.0 for that box); likely
-  the IMGUI key event and `ZInput.GetKeyDown` landing in different frames. Not investigated yet.
+- Esc in the **amount** box closed the whole core window instead of only leaving the box (older bug, found in the IME
+  test). Cause, confirmed by the debug log: the box's IMGUI `OnGUI` handled Esc first and left the box, then
+  `StorageUI.Tick` saw the same Esc via `ZInput.GetKeyDown` with no box focused and closed the window. Fixed
+  2026-12-17 (unreleased): a box records the frame it handled Enter/Esc/Tab (`SearchBox.KeyHandledFrame`), and the
+  window ignores Esc/Tab for two frames after that. Tested in game: Esc in the amount box 3/3 times only left the box,
+  Esc in the search box too, a plain Esc afterwards closes the window. Debug log (`LogEveryTransfer`):
+  `[UI] Escape in Amount (frame N): box left` and `[UI] Esc in window (frame N): ... box used it=True`.
 - 1.1.2 Deposit all with `AlwaysKeepEquipped = false` (equipped item taken off first): not tested in game.
 - Building/crafting together from the same chests (fix after MP hand check L3, 2026-10-03): logic covered by S16–S19,
   not re-tested with two real players (L3/L5).

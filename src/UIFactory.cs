@@ -278,6 +278,16 @@ namespace StorageCore
         public Action<string> OnChanged;
         private float _blink;
 
+        /// <summary>
+        /// Frame in which a box last handled Enter/Esc/Tab. The window also reacts to Esc/Tab, but through the Input
+        /// System, which can see the same key press one frame later than this box's IMGUI event; without this the box
+        /// would lose focus first and the late Esc would then close the whole window.
+        /// </summary>
+        public static int KeyHandledFrame = -10;
+
+        /// <summary>True if a box handled Enter/Esc/Tab in the last two frames, so that key press is already used up.</summary>
+        public static bool KeyJustHandled => Time.frameCount - KeyHandledFrame <= 2;
+
         public void OnPointerClick(PointerEventData e)
         {
             Focused = true;
@@ -328,6 +338,8 @@ namespace StorageCore
             }
             if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Escape || e.keyCode == KeyCode.Tab)
             {
+                KeyHandledFrame = Time.frameCount;
+                if (Safety.Debug) Diagnostics.Log($"[UI] {e.keyCode} in {name} (frame {Time.frameCount}): {(imeBusy ? "given to the IME" : "box left")}");
                 if (!imeBusy) Focused = false;
                 e.Use();
                 return;
