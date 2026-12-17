@@ -56,10 +56,10 @@ namespace StorageCore
         public static void Compare(long peer, string version)
         {
             if (version == Plugin.ModVersion || !Warned.Add(peer)) return;
+            string who = Who(peer);
             string theirs = string.IsNullOrEmpty(version) ? "an older version" : version;
-            string msg = $"Storage Core version mismatch: {Who(peer)} has {theirs}, you have {Plugin.ModVersion}. Everyone needs the same version.";
-            Plugin.Log.LogWarning(msg);
-            Util.Message(msg, true);
+            Plugin.Log.LogWarning($"Storage Core version mismatch: {who} has {theirs}, you have {Plugin.ModVersion}. Everyone needs the same version.");
+            Util.Message(Tr.F("version.mismatch", who, string.IsNullOrEmpty(version) ? Tr.T("version.older") : version, Plugin.ModVersion), true);
             LastWarningAt = Time.time;
             LastWarningVersion = version;
         }
@@ -75,10 +75,10 @@ namespace StorageCore
                 foreach (var info in ZNet.instance.GetPlayerList())
                     if (info.m_characterID.UserID == peer && !string.IsNullOrEmpty(info.m_name)) return info.m_name;
                 var server = ZNet.instance.GetServerPeer();
-                if (server != null && server.m_uid == peer && !ZNet.instance.IsServer()) return "the server";
+                if (server != null && server.m_uid == peer && !ZNet.instance.IsServer()) return Tr.T("version.server");
             }
             catch { }
-            return "another player";
+            return Tr.T("version.player");
         }
     }
 }

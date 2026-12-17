@@ -95,25 +95,15 @@ namespace StorageCore
 
         public static string TagDescription(StorageUI.Category cat)
         {
-            switch (cat)
-            {
-                case StorageUI.Category.Food: return "food, meads and fish";
-                case StorageUI.Category.Armor: return "armor, capes and trinkets";
-                case StorageUI.Category.Weapons: return "weapons, shields and ammo";
-                case StorageUI.Category.Materials: return "materials";
-                case StorageUI.Category.Smelter: return "ores, scrap and coal for smelters and furnaces";
-                case StorageUI.Category.Tools: return "tools";
-                case StorageUI.Category.Trophies: return "trophies";
-                default: return "everything else";
-            }
+            return Tr.T(cat == StorageUI.Category.All ? "tagdesc.Misc" : "tagdesc." + cat);
         }
 
         public static string Describe(HashSet<string> filter, int max = 4)
         {
             if (filter == null || filter.Count == 0) return "";
-            var names = filter.Select(t => t.StartsWith("#") ? "[" + t.Substring(1) + "]" : Util.Localize(t)).OrderBy(s => s).ToList();
+            var names = filter.Select(t => t.StartsWith("#") ? "[" + Tr.CatName(t.Substring(1)) + "]" : Util.Localize(t)).OrderBy(s => s).ToList();
             string s = string.Join(", ", names.Take(max).ToArray());
-            if (names.Count > max) s += $" +{names.Count - max} more";
+            if (names.Count > max) s += " " + Tr.F("filter.more", names.Count - max);
             return s;
         }
 

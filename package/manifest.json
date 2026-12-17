@@ -1,6 +1,6 @@
 {
   "name": "StorageCore",
-  "version_number": "1.2.1",
+  "version_number": "1.3.0",
   "website_url": "https://github.com/theSquareFacedGod/ValheimStorageCore",
   "description": "Magic Storage / Refined Storage style Storage Core: connect nearby chests, search them, take and deposit items with smart stacking and a keep list, and craft using nearby stations.",
   "dependencies": [

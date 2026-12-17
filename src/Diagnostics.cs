@@ -173,6 +173,7 @@ namespace StorageCore
                     $"keep hotbar {YesNo(ModConfig.KeepHotbar.Value)}, keep ammo {YesNo(ModConfig.KeepAmmo.Value)}, keep food {YesNo(ModConfig.KeepFood.Value)}, " +
                     $"deposit into any chest {YesNo(ModConfig.DepositIntoEmptyChests.Value)}, repair needs station {YesNo(ConfigSync.RepairNeedsStation)}, " +
                     $"vault tiers {VaultTiers.MaxTier} ({(string.IsNullOrWhiteSpace(ConfigSync.VaultTiers) || ConfigSync.VaultTiers == VaultTiers.DefaultTable ? "default" : "custom")} table), vaults first {YesNo(ModConfig.VaultsFirst.Value)}, " +
-                    $"Valheim Plus craft from chest {(ModCompat.OtherCraftFromChest ? "on" : "off")}, transfer log {(Safety.Debug ? "on" : "off")}";
+                    $"Valheim Plus craft from chest {(ModCompat.OtherCraftFromChest ? "on" : "off")}, transfer log {(Safety.Debug ? "on" : "off")}, " +
+                    $"language {Tr.Language} (setting {ModConfig.Language.Value})";
     }
 }

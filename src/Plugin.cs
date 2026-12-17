@@ -14,7 +14,7 @@ namespace StorageCore
         public const string ModGuid = "valheim.storagecore";
         public const string ConfigFileName = "StorageCore.cfg";
         public const string ModName = "Storage Core";
-        public const string ModVersion = "1.2.1";
+        public const string ModVersion = "1.3.0";
 
         internal static Plugin Instance;
         internal static ManualLogSource Log;
@@ -26,6 +26,9 @@ namespace StorageCore
             Log = Logger;
             ModConfig.Bind(OpenConfig());
             KeepList.Init();
+            Tr.Init();
+            Tr.Changed += StorageUI.OnLanguageChanged;
+            Tr.Changed += VaultTiers.ClearTextCache;
 
             Harmony = new Harmony(ModGuid);
             Patches.ApplyAll(Harmony);
@@ -131,6 +134,10 @@ namespace StorageCore
         public static ConfigEntry<string> UITheme;
         public static ConfigEntry<float> ScrollSpeed;
 
+        // Language
+        public static ConfigEntry<string> Language;
+        public static ConfigEntry<bool> WriteTranslationFile;
+
         /// <summary>Drops settings that no longer exist from the file (BepInEx keeps unknown entries otherwise).</summary>
         private static void RemoveOldEntries(ConfigFile cfg, params ConfigDefinition[] defs)
         {
@@ -219,6 +226,14 @@ namespace StorageCore
             ScrollSpeed = cfg.Bind("6 - UI", "ScrollSpeed", 1f,
                 new ConfigDescription("Mouse wheel speed in the Storage Core lists (1 = like Valheim's own lists).",
                     new AcceptableValueRange<float>(0.2f, 5f)));
+
+            Language = cfg.Bind("8 - Language", "Language", "Auto",
+                "Language of the Storage Core texts: Auto (the game's language), English, German, Chinese, Russian or Spanish. " +
+                "Any other Valheim language name works with your own translation file (see WriteTranslationFile). " +
+                "Also changeable with the language button in the core window. Only affects you.");
+            WriteTranslationFile = cfg.Bind("8 - Language", "WriteTranslationFile", false,
+                "Writes BepInEx/config/StorageCore.translation.<Language>.yaml with every text of the mod in the current language. " +
+                "Texts changed there replace the built-in ones; an existing file is never overwritten, new texts are only added. Only affects you.");
 
             FilterChestKey = cfg.Bind("5 - Keys", "FilterChestKey", KeyCode.L,
                 "Look at a chest and press this to make it only accept the item types currently inside it. Press again to cycle through the category tags (Food, Armor, Smelter ...), then off. Shift + this key removes the filter.");

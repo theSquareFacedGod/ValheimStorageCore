@@ -7,7 +7,7 @@ Just follow the boxes. When done, tell Claude **"test done"** – Claude reads t
 ## Every time: install the new build
 1. Close Valheim.
 2. Double-click `build-quick.bat`.
-3. r2modman → Settings → *Import local mod* → `dist\StorageCore-1.2.1.zip`.
+3. r2modman → Settings → *Import local mod* → `dist\StorageCore-1.3.0.zip`.
 
 ---
 

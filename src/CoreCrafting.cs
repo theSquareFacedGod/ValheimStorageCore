@@ -120,9 +120,9 @@ namespace StorageCore
                     if (!stations.TryGetValue(r.m_craftingStation.m_name, out st)) continue; // no such station in range
                     if (st.m_upgrader) continue; // upgrade-only stations stay vanilla
                     if (st.GetLevel() < r.m_minStationLevel)
-                        problem = $"Needs {Util.Localize(st.m_name)} level {r.m_minStationLevel}";
+                        problem = Tr.F("craft.needslevel", Util.Localize(st.m_name), r.m_minStationLevel);
                     else if (!StationUsable(st, player, checkedStations))
-                        problem = $"{Util.Localize(st.m_name)} needs a roof / fire";
+                        problem = Tr.F("craft.needsroof", Util.Localize(st.m_name));
                 }
 
                 var opt = new CraftOption
@@ -236,9 +236,9 @@ namespace StorageCore
                         if (st.m_upgrader) continue;
                         int level = r.GetRequiredStationLevel(q);
                         if (st.GetLevel() < level)
-                            problem = $"Needs {Util.Localize(st.m_name)} level {level}";
+                            problem = Tr.F("craft.needslevel", Util.Localize(st.m_name), level);
                         else if (!StationUsable(st, player, checkedStations))
-                            problem = $"{Util.Localize(st.m_name)} needs a roof / fire";
+                            problem = Tr.F("craft.needsroof", Util.Localize(st.m_name));
                     }
 
                     var opt = new CraftOption

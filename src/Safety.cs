@@ -93,7 +93,7 @@ namespace StorageCore
                         }
                     }
                 }
-                Util.Message("Storage Core fixed an item count mismatch (see log)");
+                Util.Message(Tr.T("safety.fixed"));
             }
             catch (Exception e)
             {

@@ -34,7 +34,6 @@ namespace StorageCore
         private static readonly Dictionary<string, int> QualityCounts = new Dictionary<string, int>();
         private static float _countsTime = -10f;
 
-        private const string Fetching = "Taking the materials from the Storage Core chests";
 
         /// <summary>Set while the Storage Core window crafts through Valheim's code: use exactly this network.</summary>
         internal static StorageNetwork Override;
@@ -211,7 +210,7 @@ namespace StorageCore
                 finally { _strict--; }
                 if (enough) return true;
                 ClaimMissing(__instance, net, piece.m_resources, 0, 1, false, null, piece.m_name);
-                Util.Message(Fetching + " - place again", true);
+                Util.Message(Tr.T("craft.fetching.place"), true);
                 __result = false;
                 return false;
             }
@@ -246,7 +245,7 @@ namespace StorageCore
                 if (!withOthers) return; // not enough anywhere: Valheim refuses as usual
                 ClaimMissing(player, net, recipe.m_resources, quality, multiplier, recipe.m_requireOnlyOneIngredient,
                     player.GetCurrentCraftingStation(), recipe.name);
-                Util.Message(Fetching + " - craft again", true);
+                Util.Message(Tr.T("craft.fetching.craft"), true);
             }
             catch (Exception e) { Plugin.Log.LogError(e); }
         }

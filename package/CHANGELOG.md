@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.2.1
+## 1.3.0
+- **Languages**: German, Simplified Chinese, Russian and Spanish besides English (GitHub issue #2). The texts follow the
+  game's language, or pick one with the new language button in the core window (setting `Language`). Build menu names
+  are translated too; characters keep knowing the pieces. Own translations: setting `WriteTranslationFile`.
 - Search box: input methods (IME) for Chinese, Japanese, Korean and other languages now work. The text being typed
   shows in gold until it is picked, and Enter/Backspace go to the input method while it is open (GitHub issue #1).
 - Fixed: Esc in the amount box closed the whole core window instead of only leaving the box.

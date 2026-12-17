@@ -154,14 +154,14 @@ namespace StorageCore
                 var zdo = Util.GetZDO(c);
                 if (zdo == null || !Util.IsOwner(c))
                 {
-                    Util.Message("That chest is in use by someone else", true);
+                    Util.Message(Tr.T("chest.msg.inuse"), true);
                     return;
                 }
                 if (exclude)
                 {
                     bool excluded = !zdo.GetBool(Registry.ExcludedKey, false);
                     zdo.Set(Registry.ExcludedKey, excluded);
-                    Util.Message(excluded ? "Chest disconnected from Storage Core" : "Chest connected to Storage Core", true);
+                    Util.Message(Tr.T(excluded ? "chest.msg.disconnected" : "chest.msg.connected"), true);
                     return;
                 }
 
@@ -169,9 +169,9 @@ namespace StorageCore
                 var current = ChestFilter.Get(c);
                 if (clearFilter)
                 {
-                    if (current == null) { Util.Message("This chest has no filter", true); return; }
+                    if (current == null) { Util.Message(Tr.T("filter.msg.none"), true); return; }
                     ChestFilter.Clear(c);
-                    Util.Message("Chest filter removed - it accepts anything again", true);
+                    Util.Message(Tr.T("filter.msg.removed"), true);
                     return;
                 }
                 // L cycles: (off) -> only what is inside -> Food -> Armor -> ... -> Misc -> off
@@ -186,8 +186,8 @@ namespace StorageCore
                     if (c.GetInventory().NrOfItems() > 0)
                     {
                         var names = ChestFilter.SetFromContents(c);
-                        Util.Message("This chest now only accepts: " + ChestFilter.Describe(new HashSet<string>(names), 6) +
-                                     "\n<size=18>Press L again for category tags (Food, Armor, Smelter ...)</size>", true);
+                        Util.Message(Tr.F("filter.msg.set", ChestFilter.Describe(new HashSet<string>(names), 6)) +
+                                     "\n<size=18>" + Tr.T("filter.msg.sethint") + "</size>", true);
                         return;
                     }
                     next = 0; // empty chest: go straight to the tags
@@ -195,12 +195,12 @@ namespace StorageCore
                 if (next >= ChestFilter.TagOrder.Length)
                 {
                     ChestFilter.Clear(c);
-                    Util.Message("Chest filter removed - it accepts anything again", true);
+                    Util.Message(Tr.T("filter.msg.removed"), true);
                     return;
                 }
                 var cat = ChestFilter.TagOrder[next];
                 ChestFilter.SetTag(c, cat);
-                Util.Message($"{cat} chest: {ChestFilter.TagDescription(cat)} go here first", true);
+                Util.Message(Tr.F("filter.msg.tag", Tr.Cat(cat), ChestFilter.TagDescription(cat)), true);
             });
         }
 

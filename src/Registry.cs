@@ -52,18 +52,18 @@ namespace StorageCore
                 string fkey = ModConfig.FilterChestKey.Value.ToString();
                 if (IsExcluded(__instance))
                 {
-                    __result += $"\n<color=#ff8080>Not connected to Storage Core</color>  [<color=yellow><b>{key}</b></color>] Connect";
+                    __result += $"\n<color=#ff8080>{Tr.T("chest.notconnected")}</color>  [<color=yellow><b>{key}</b></color>] {Tr.T("chest.connect")}";
                     return;
                 }
-                __result += $"\n<color=#80d0ff>Connected to Storage Core</color>  [<color=yellow><b>{key}</b></color>] Disconnect";
+                __result += $"\n<color=#80d0ff>{Tr.T("chest.connected")}</color>  [<color=yellow><b>{key}</b></color>] {Tr.T("chest.disconnect")}";
                 var filter = ChestFilter.Get(__instance);
                 var tag = ChestFilter.TagOf(filter);
                 if (tag != null)
-                    __result += $"\n<color=#ffd966>{tag.Value} chest</color>  [<color=yellow><b>{fkey}</b></color>] Next tag  [<color=yellow><b>Shift+{fkey}</b></color>] Remove";
+                    __result += $"\n<color=#ffd966>{Tr.F("chest.tagged", Tr.Cat(tag.Value))}</color>  [<color=yellow><b>{fkey}</b></color>] {Tr.T("chest.nexttag")}  [<color=yellow><b>Shift+{fkey}</b></color>] {Tr.T("chest.remove")}";
                 else if (filter != null)
-                    __result += $"\n<color=#ffd966>Only: {ChestFilter.Describe(filter)}</color>  [<color=yellow><b>{fkey}</b></color>] Category tags  [<color=yellow><b>Shift+{fkey}</b></color>] Remove";
+                    __result += $"\n<color=#ffd966>{Tr.F("chest.only", ChestFilter.Describe(filter))}</color>  [<color=yellow><b>{fkey}</b></color>] {Tr.T("chest.categorytags")}  [<color=yellow><b>Shift+{fkey}</b></color>] {Tr.T("chest.remove")}";
                 else
-                    __result += $"\n[<color=yellow><b>{fkey}</b></color>] Only accept what's inside / category tag";
+                    __result += $"\n[<color=yellow><b>{fkey}</b></color>] {Tr.T("chest.setfilter")}";
             }
             catch { /* hover text must never throw */ }
         }

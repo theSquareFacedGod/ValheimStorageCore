@@ -25,6 +25,7 @@ namespace StorageCore
         private static float _nextRefresh;
         private static float _confirmUntil;
         private static string _theme;
+        private static string _lang; // language the panel was built in
 
         public static void Open(Container vault)
         {
@@ -32,7 +33,7 @@ namespace StorageCore
             if (StorageUI.IsOpen) StorageUI.Close();
             try
             {
-                if (_root == null || _theme != ModConfig.UITheme.Value) Build();
+                if (_root == null || _theme != ModConfig.UITheme.Value || _lang != Tr.Language) Build();
             }
             catch (Exception e)
             {
@@ -81,7 +82,7 @@ namespace StorageCore
             if (_confirmUntil > 0f && Time.time > _confirmUntil)
             {
                 _confirmUntil = 0f;
-                _dropLabel.text = "Drop all items";
+                _dropLabel.text = Tr.T("vpanel.drop");
             }
             if (Time.time >= _nextRefresh) Refresh();
         }
@@ -102,18 +103,18 @@ namespace StorageCore
             int items = 0;
             foreach (var it in _vault.GetInventory().GetAllItems()) items += it.m_stack;
             var filter = ChestFilter.Get(_vault);
-            string filterText = filter == null ? "none (accepts anything)" : ChestFilter.Describe(filter, 6);
+            string filterText = filter == null ? Tr.T("vpanel.filter.none") : ChestFilter.Describe(filter, 6);
             bool core = Registry.IsInAnyCoreRange(_vault.transform.position);
             bool excluded = Registry.IsExcluded(_vault);
-            _title.text = $"{VaultPiece.DisplayName}  <size=20><color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>Tier {Vault.Tier(_vault)}</color></size>";
+            _title.text = $"{VaultPiece.DisplayName}  <size=20><color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>{Tr.F("vault.tier", Vault.Tier(_vault))}</color></size>";
             _info.text =
-                $"Slots: <b>{used} / {total}</b>   ({items} items)\n" +
-                $"Filter: {filterText}\n" +
-                (excluded ? "<color=#ff8080>Disconnected from the Storage Core (K on the vault)</color>\n"
-                          : core ? "Connected to a Storage Core: take and store items in the core window.\n"
-                                 : "<color=#ff9a6a>No Storage Core in range - build one within its radius to use this vault.</color>\n") +
-                $"Next: {VaultTiers.NextText(_vault)}\n" +
-                $"<color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>Only removable when empty; gives back everything paid.</color>";
+                Tr.F("vpanel.slots", used, total, items) + "\n" +
+                Tr.F("vpanel.filter", filterText) + "\n" +
+                (excluded ? "<color=#ff8080>" + Tr.T("vpanel.disconnected") + "</color>\n"
+                          : core ? Tr.T("vpanel.connected") + "\n"
+                                 : "<color=#ff9a6a>" + Tr.T("vpanel.nocore") + "</color>\n") +
+                Tr.F("vpanel.next", VaultTiers.NextText(_vault)) + "\n" +
+                $"<color=#{ColorUtility.ToHtmlStringRGB(UIFactory.TextDim)}>{Tr.T("vpanel.removable")}</color>";
         }
 
         private static void OnUpgrade()
@@ -128,7 +129,7 @@ namespace StorageCore
             if (_vault == null) return;
             if (_vault.GetInventory().NrOfItems() == 0)
             {
-                SetStatus("The vault is already empty");
+                SetStatus(Tr.T("vault.msg.empty"));
                 return;
             }
             if (_confirmUntil <= 0f || Time.time > _confirmUntil)
@@ -136,11 +137,11 @@ namespace StorageCore
                 int items = 0;
                 foreach (var it in _vault.GetInventory().GetAllItems()) items += it.m_stack;
                 _confirmUntil = Time.time + 4f;
-                _dropLabel.text = $"Click again to drop {items} items";
+                _dropLabel.text = Tr.F("vpanel.dropconfirm", items);
                 return;
             }
             _confirmUntil = 0f;
-            _dropLabel.text = "Drop all items";
+            _dropLabel.text = Tr.T("vpanel.drop");
             var vault = _vault;
             Vault.DropAll(vault, msg => { SetStatus(msg); _nextRefresh = 0f; });
         }
@@ -155,6 +156,7 @@ namespace StorageCore
         {
             if (_root != null) UnityEngine.Object.Destroy(_root);
             _theme = ModConfig.UITheme.Value;
+            _lang = Tr.Language;
             UIFactory.ApplyTheme(_theme);
             _root = new GameObject("StorageCore_VaultPanel");
             UnityEngine.Object.DontDestroyOnLoad(_root);
@@ -181,6 +183,7 @@ namespace StorageCore
 
             _title = UIFactory.Label(panel, "Title", VaultPiece.DisplayName, 28, TextAnchor.MiddleLeft, UIFactory.Accent);
             _title.rectTransform.TopLeft(20, 10, W - 90, 44);
+            UIFactory.FitOneLine(_title, W - 96, 16);
             var close = UIFactory.Button(panel, "Close", "X", 22, Close, out _);
             ((RectTransform)close.transform).TopLeft(W - 56, 12, 40, 40);
 
@@ -189,11 +192,11 @@ namespace StorageCore
             _info = UIFactory.Label(inner.transform, "Info", "", 18, TextAnchor.UpperLeft, UIFactory.TextColor);
             _info.rectTransform.Fill(12);
 
-            var upgrade = UIFactory.Button(panel, "Upgrade", "Upgrade", 19, OnUpgrade, out _);
+            var upgrade = UIFactory.Button(panel, "Upgrade", Tr.T("btn.upgrade"), 19, OnUpgrade, out _);
             ((RectTransform)upgrade.transform).TopLeft(16, 226, 170, 44);
-            var drop = UIFactory.Button(panel, "DropAll", "Drop all items", 19, OnDrop, out _dropLabel);
+            var drop = UIFactory.Button(panel, "DropAll", Tr.T("vpanel.drop"), 19, OnDrop, out _dropLabel);
             ((RectTransform)drop.transform).TopLeft(196, 226, 220, 44);
-            var closeBtn = UIFactory.Button(panel, "CloseBottom", "Close", 19, Close, out _);
+            var closeBtn = UIFactory.Button(panel, "CloseBottom", Tr.T("btn.close"), 19, Close, out _);
             ((RectTransform)closeBtn.transform).TopLeft(W - 136, 226, 120, 44);
 
             _status = UIFactory.Label(panel, "Status", "", 16, TextAnchor.MiddleLeft, UIFactory.TextDim);

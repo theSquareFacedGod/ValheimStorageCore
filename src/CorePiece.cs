@@ -13,7 +13,8 @@ namespace StorageCore
         public const string ClassicPrefabName = "piece_storagecore_classic"; // tinted vanilla model
         public const string TallPrefabName = "piece_storagecore_4m";        // 4 m obelisk (new prefab, never replaces the others)
         private const float TallScale = 1.5f;
-        public const string DisplayName = "Storage Core";
+        /// <summary>Name shown to players, in the chosen language.</summary>
+        public static string DisplayName => Tr.T("core.name");
 
         private static readonly List<GameObject> _prefabs = new List<GameObject>();
         private static bool _created;
@@ -31,6 +32,7 @@ namespace StorageCore
             try
             {
                 var prefabs = __instance.m_prefabs;
+                Tr.AddWords(); // piece names and descriptions in Valheim's localization
                 if (!_created)
                 {
                     _created = true;
@@ -96,8 +98,8 @@ namespace StorageCore
             }
 
             var workbench = Find(prefabs, "piece_workbench");
-            piece.m_name = !obelisk ? DisplayName + " (Classic)" : scale > 1f ? DisplayName + " (4 m)" : DisplayName;
-            piece.m_description = Description(prefabName, ConfigSync.CoreRadius);
+            piece.m_name = !obelisk ? Tr.TokenCoreClassic : scale > 1f ? Tr.TokenCoreTall : Tr.TokenCore; // language-independent (saved as known piece)
+            piece.m_description = Description(prefabName);
             piece.m_enabled = true;
             piece.m_craftingStation = workbench ? workbench.GetComponent<CraftingStation>() : null;
             var wbPiece = workbench ? workbench.GetComponent<Piece>() : null;
@@ -124,12 +126,9 @@ namespace StorageCore
             return go;
         }
 
-        private static string Description(string prefabName, float radius)
-        {
-            string s = "Connects every chest you can access within " + radius.ToString("0") + " m. Search, take, deposit and craft from one place.";
-            if (prefabName == ClassicPrefabName) return s + " Classic vanilla look.";
-            return s + (prefabName == TallPrefabName ? " A towering 4 m rune-carved storage obelisk." : " A rune-carved storage obelisk.");
-        }
+        /// <summary>Build menu description: a token Valheim translates (Tr.AddWords puts in the text with the radius).</summary>
+        private static string Description(string prefabName) =>
+            prefabName == ClassicPrefabName ? Tr.TokenDescCoreClassic : prefabName == TallPrefabName ? Tr.TokenDescCoreTall : Tr.TokenDescCore;
 
         /// <summary>
         /// Build menu text with the radius that really applies. The pieces are created before the server's settings
@@ -137,11 +136,7 @@ namespace StorageCore
         /// </summary>
         public static void ApplyRadius(float radius)
         {
-            foreach (var p in _prefabs)
-            {
-                var piece = p != null ? p.GetComponent<Piece>() : null;
-                if (piece != null) piece.m_description = Description(p.name, radius);
-            }
+            Tr.AddWords(radius); // the description text contains the radius
         }
 
         /// <summary>Set the build cost of both Storage Core pieces (used when the server's cost arrives).</summary>

@@ -189,7 +189,7 @@ namespace StorageCore
                     if (p != null && p.InPlaceMode() && Time.time - _lastHint > 3f)
                     {
                         _lastHint = Time.time;
-                        Util.Message("Empty the Rune Vault first (E on the vault: Drop all items)");
+                        Util.Message(Tr.T("vault.msg.emptyfirst"));
                     }
                 }
             }
@@ -202,12 +202,12 @@ namespace StorageCore
             if (c.m_checkGuardStone && !PrivateArea.CheckAccess(c.transform.position, 0f, false, false))
                 return Util.Localize(VaultPiece.DisplayName + "\n$piece_noaccess");
             return Util.Localize(
-                $"{VaultPiece.DisplayName}  <color=#b0b0b0>Tier {Tier(c)} · {UsedSlots(c)}/{TotalSlots(c)} slots</color>" +
-                "\n[<color=yellow><b>$KEY_Use</b></color>] Vault info" +
+                $"{VaultPiece.DisplayName}  <color=#b0b0b0>{Tr.F("vault.tier", Tier(c))} · {Tr.F("vault.slots", UsedSlots(c), TotalSlots(c))}</color>" +
+                "\n[<color=yellow><b>$KEY_Use</b></color>] " + Tr.T("vault.hover.info") +
                 (Tier(c) < VaultTiers.MaxTier
-                    ? $"\n[<color=yellow><b>{ModConfig.VaultUpgradeKey.Value}</b></color>] Upgrade to {VaultTiers.NextText(c)}"
+                    ? $"\n[<color=yellow><b>{ModConfig.VaultUpgradeKey.Value}</b></color>] " + Tr.F("vault.hover.upgrade", VaultTiers.NextText(c))
                     : "") +
-                (Registry.IsInAnyCoreRange(c.transform.position) ? "" : "\n<color=#ff9a6a>No Storage Core in range</color>"));
+                (Registry.IsInAnyCoreRange(c.transform.position) ? "" : "\n<color=#ff9a6a>" + Tr.T("vault.hover.nocore") + "</color>"));
         }
 
         // ------------------------------------------------------------------ drop all
@@ -223,14 +223,14 @@ namespace StorageCore
                 if (vault == null) return;
                 if (!Util.IsOwner(vault) || vault.IsInUse())
                 {
-                    done?.Invoke("<color=#ff9a6a>The vault is in use by someone else right now - try again in a moment</color>");
+                    done?.Invoke("<color=#ff9a6a>" + Tr.T("vault.msg.inuse") + "</color>");
                     return;
                 }
                 Util.RefreshContainer(vault);
                 var inv = vault.GetInventory();
                 int items = 0;
                 foreach (var it in inv.GetAllItems()) items += it.m_stack;
-                if (items == 0) { done?.Invoke("The vault is already empty"); return; }
+                if (items == 0) { done?.Invoke(Tr.T("vault.msg.empty")); return; }
 
                 var crate = ZNetScene.instance != null ? VaultPiece.CratePrefab(ZNetScene.instance.m_prefabs) : null;
                 var pos = vault.transform.position + Vector3.up * 1.3f;
@@ -256,13 +256,13 @@ namespace StorageCore
                     if (inCrates + left != items)
                         Plugin.Log.LogWarning($"[Safety] Drop all: vault had {items} items, crates got {inCrates}, {left} dropped on the ground");
                     if (Safety.Debug) Safety.Log($"Drop all: {items} items -> {crates.Count} crate(s) ({inCrates}), ground {left}");
-                    done?.Invoke($"Dropped {items} items into {crates.Count} crate{(crates.Count == 1 ? "" : "s")} next to the vault");
+                    done?.Invoke(Tr.N("vault.msg.dropcrates", crates.Count, items, crates.Count));
                 }
                 else
                 {
                     DropOnGround(vault, inv);
                     if (Safety.Debug) Safety.Log($"Drop all: {items} items dropped on the ground (no crate prefab)");
-                    done?.Invoke($"Dropped {items} items on the ground next to the vault");
+                    done?.Invoke(Tr.F("vault.msg.dropground", items));
                 }
             });
         }

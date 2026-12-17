@@ -93,7 +93,7 @@ namespace StorageCore
                     if (raw == DefaultTable) { Plugin.Log.LogError($"VaultTiers: default table unreadable ({e.Message})"); break; }
                     Plugin.Log.LogWarning($"VaultTiers: could not read '{part.Trim()}' ({e.Message}) - using the default tier table instead. " +
                                           "Check the VaultTiers line in StorageCore.cfg (it must start with 'VaultTiers =' only once).");
-                    Util.Message("Storage Core: the VaultTiers setting has an error - the default vault tiers are used (see log)");
+                    Util.Message(Tr.T("vault.msg.tiererror"));
                     return Parse(DefaultTable);
                 }
             }
@@ -226,18 +226,21 @@ namespace StorageCore
 
         private static readonly Dictionary<int, string> NextTextCache = new Dictionary<int, string>();
 
+        /// <summary>The cached texts are in the old language after a language change.</summary>
+        internal static void ClearTextCache() => NextTextCache.Clear();
+
         /// <summary>One line for hover text and the panel: "Tier 3 (32 slots): 6 Iron, 10 Stone - needs Forge" (cached).</summary>
         internal static string NextText(Container c)
         {
             int tier = Vault.Tier(c);
             var next = Get(tier + 1);
-            if (next == null) return "Highest tier";
+            if (next == null) return Tr.T("vault.highest");
             int rows = RowsAfterUpgrade(c, next);
             bool free = UpgradesFree(Player.m_localPlayer);
             int key = next.Number * 100 + rows + (free ? 100000 : 0);
             if (NextTextCache.TryGetValue(key, out var s)) return s;
-            string st = next.StationPrefab != null ? $" - needs {StationName(next)} nearby" : "";
-            s = $"Tier {next.Number} ({rows * VaultPiece.Width} slots): {(free ? "free" : CostText(next))}{st}";
+            string st = next.StationPrefab != null ? " - " + Tr.F("vault.next.station", StationName(next)) : "";
+            s = Tr.F("vault.next", next.Number, rows * VaultPiece.Width, free ? Tr.T("vault.free") : CostText(next)) + st;
             NextTextCache[key] = s;
             return s;
         }
@@ -261,25 +264,25 @@ namespace StorageCore
             if (vault == null) return;
             int tier = Vault.Tier(vault);
             var next = Get(tier + 1);
-            if (next == null) { done?.Invoke("This vault already has the highest tier"); return; }
+            if (next == null) { done?.Invoke(Tr.T("vault.msg.maxtier")); return; }
             var player = Player.m_localPlayer;
             if (player == null) return;
 
             var station = StationPrefab(next);
             if (next.StationPrefab != null && station == null)
             {
-                done?.Invoke($"<color=#ff9a6a>Upgrade station '{next.StationPrefab}' not found (check VaultTiers)</color>");
+                done?.Invoke("<color=#ff9a6a>" + Tr.F("vault.msg.nostation", next.StationPrefab) + "</color>");
                 return;
             }
             if (station != null && CraftingStation.HaveBuildStationInRange(station.m_name, vault.transform.position) == null)
             {
-                done?.Invoke($"<color=#ff9a6a>Needs a {Util.Localize(station.m_name)} near the vault</color>");
+                done?.Invoke("<color=#ff9a6a>" + Tr.F("vault.msg.needstation", Util.Localize(station.m_name)) + "</color>");
                 return;
             }
             var costs = Costs(next);
             if (costs.Count == 0 && !string.IsNullOrEmpty(next.Cost))
             {
-                done?.Invoke("<color=#ff9a6a>The upgrade cost could not be read (check VaultTiers)</color>");
+                done?.Invoke("<color=#ff9a6a>" + Tr.T("vault.msg.badcost") + "</color>");
                 return;
             }
 
@@ -293,10 +296,10 @@ namespace StorageCore
                 if (vault == null || Player.m_localPlayer == null) return;
                 if (!Util.IsOwner(vault))
                 {
-                    done?.Invoke("<color=#ff9a6a>The vault is in use by someone else right now - try again in a moment</color>");
+                    done?.Invoke("<color=#ff9a6a>" + Tr.T("vault.msg.inuse") + "</color>");
                     return;
                 }
-                if (Vault.Tier(vault) != tier) { done?.Invoke("The vault was upgraded in the meantime"); return; }
+                if (Vault.Tier(vault) != tier) { done?.Invoke(Tr.T("vault.msg.changed")); return; }
                 var inv = Player.m_localPlayer.GetInventory();
                 bool free = UpgradesFree(Player.m_localPlayer);
                 var chests = net != null ? net.Usable.ToList() : new List<Container>();
@@ -311,7 +314,7 @@ namespace StorageCore
                 }
                 if (!free && missing.Count > 0)
                 {
-                    done?.Invoke("<color=#ff9a6a>Missing: " + string.Join(", ", missing.ToArray()) + "</color>");
+                    done?.Invoke("<color=#ff9a6a>" + Tr.F("vault.msg.missing", string.Join(", ", missing.ToArray())) + "</color>");
                     return;
                 }
 
@@ -350,7 +353,7 @@ namespace StorageCore
                 catch { }
                 if (Safety.Debug) Safety.Log($"Vault upgrade: tier {tier} -> {next.Number}, {rows * VaultPiece.Width} slots, " +
                            (free ? "free (no-cost mode or a world without build costs, nothing to refund)" : $"paid {next.Cost}"));
-                done?.Invoke($"Rune Vault upgraded to tier {next.Number} ({rows * VaultPiece.Width} slots)");
+                done?.Invoke(Tr.F("vault.msg.upgraded", next.Number, rows * VaultPiece.Width));
             });
         }
 

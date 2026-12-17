@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="assets\piece_icon.png" LogicalName="StorageCore.piece_icon.png" />
+    <EmbeddedResource Include="assets\lang\*.yaml" LogicalName="StorageCore.lang.%(Filename).yaml" />
   </ItemGroup>
 
   <ItemGroup>

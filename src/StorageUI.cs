@@ -48,6 +48,7 @@ namespace StorageCore
         private static List<Container> _vaults = new List<Container>();
         private static readonly string[] TierMaterial = { "Timber", "Bronze", "Iron", "Silver", "Black metal", "Eitr", "Flametal" };
         private static SearchBox _search, _amount;
+        private static string _lang; // language the window was built in
 
         private static bool TypingFocused => (_search != null && _search.Focused) || (_amount != null && _amount.Focused);
 
@@ -95,7 +96,7 @@ namespace StorageCore
             float s = Mathf.Clamp(Mathf.Round((ModConfig.UIScale.Value + delta) * 20f) / 20f, 0.5f, 2f);
             ModConfig.UIScale.Value = s; // saved to the config file automatically
             ApplyScale();
-            SetStatus($"Window size {Mathf.RoundToInt(s * 100)}%");
+            SetStatus(Tr.F("status.windowsize", Mathf.RoundToInt(s * 100)));
         }
 
         // ------------------------------------------------------------------ public API
@@ -105,6 +106,7 @@ namespace StorageCore
             if (IsOpen) Close();
             try
             {
+                if (_root != null && _lang != Tr.Language) DestroyUI();
                 if (_root == null) Build();
             }
             catch (Exception e)
@@ -127,7 +129,7 @@ namespace StorageCore
                 Diagnostics.Log($"[Core] Opened: {_net.All.Count} chests in {ConfigSync.CoreRadius:0} m ({_net.BusyCount} open by others), " +
                                 $"stations: {(stations.Length > 0 ? string.Join(", ", stations) : "none")}");
             }
-            SetStatus(_net.All.Count == 0 ? "No chests in range. Build some chests near the core." : "", 4f);
+            SetStatus(_net.All.Count == 0 ? Tr.T("status.nochests") : "", 4f);
             SelectTab(_tab);
             UpdateSwatches();
             _dirty = true;
@@ -260,7 +262,7 @@ namespace StorageCore
             if (_net == null) return;
             if (_actionBusy && Time.time - _actionStarted < 5f)
             {
-                SetStatus("One moment...", 1f);
+                SetStatus(Tr.T("status.onemoment"), 1f);
                 return;
             }
             var net = _net;
@@ -296,7 +298,7 @@ namespace StorageCore
         }
 
         private static string BusyNote(int busy) =>
-            busy <= 0 ? "" : $" <color=#ff9a6a>({busy} chest{(busy == 1 ? " is" : "s are")} in use by someone else right now)</color>";
+            busy <= 0 ? "" : " <color=#ff9a6a>(" + Tr.N("status.busy", busy, busy) + ")</color>";
 
         private static int ComputeSignature()
         {
@@ -342,6 +344,7 @@ namespace StorageCore
             var panelImg = UIFactory.Image(_root.transform, "Panel", UIFactory.PanelBg);
             var panel = panelImg.rectTransform;
             _panel = panel;
+            _lang = Tr.Language;
             if (!_scaleHooked) { _scaleHooked = true; ModConfig.UIScale.SettingChanged += (_, __) => ApplyScale(); }
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.pivot = new Vector2(0.5f, 0.5f);
@@ -354,10 +357,13 @@ namespace StorageCore
             // Header
             _title = UIFactory.Label(panel, "Title", CorePiece.DisplayName, 30, TextAnchor.MiddleLeft, UIFactory.Accent);
             _title.rectTransform.TopLeft(20, 10, 220, 44);
+            UIFactory.FitOneLine(_title, 214, 16);
             BuildSwatches(panel, 240, 20);
             _info = UIFactory.Label(panel, "Info", "", 17, TextAnchor.MiddleRight, UIFactory.TextDim);
-            _info.rectTransform.TopLeft(500, 10, PanelW - 500 - 302, 44);
-            var theme = UIFactory.Button(panel, "Theme", "Theme", 17, CycleTheme, out _);
+            _info.rectTransform.TopLeft(500, 10, PanelW - 500 - 422, 44);
+            var lang = UIFactory.Button(panel, "Language", Tr.ButtonText(), 16, CycleLanguage, out _);
+            ((RectTransform)lang.transform).TopLeft(PanelW - 402, 12, 116, 40);
+            var theme = UIFactory.Button(panel, "Theme", Tr.T("btn.theme"), 17, CycleTheme, out _);
             ((RectTransform)theme.transform).TopLeft(PanelW - 282, 12, 80, 40);
             var helpBtn = UIFactory.Button(panel, "Help", "?", 24, ToggleHelp, out _);
             ((RectTransform)helpBtn.transform).TopLeft(PanelW - 196, 12, 40, 40);
@@ -370,27 +376,27 @@ namespace StorageCore
             ((RectTransform)close.transform).TopLeft(PanelW - 56, 12, 40, 40);
 
             // Tabs + search + sort
-            _tabStorage = UIFactory.Button(panel, "TabStorage", "Storage", 18, () => SelectTab(Tab.Storage), out _);
+            _tabStorage = UIFactory.Button(panel, "TabStorage", Tr.T("tab.storage"), 18, () => SelectTab(Tab.Storage), out _);
             ((RectTransform)_tabStorage.transform).TopLeft(20, 62, 96, 38);
-            _tabCrafting = UIFactory.Button(panel, "TabCrafting", "Crafting", 18, () => SelectTab(Tab.Crafting), out _);
+            _tabCrafting = UIFactory.Button(panel, "TabCrafting", Tr.T("tab.crafting"), 18, () => SelectTab(Tab.Crafting), out _);
             ((RectTransform)_tabCrafting.transform).TopLeft(120, 62, 96, 38);
-            _tabUpgrade = UIFactory.Button(panel, "TabUpgrade", "Upgrade", 18, () => SelectTab(Tab.Upgrade), out _);
+            _tabUpgrade = UIFactory.Button(panel, "TabUpgrade", Tr.T("tab.upgrade"), 18, () => SelectTab(Tab.Upgrade), out _);
             ((RectTransform)_tabUpgrade.transform).TopLeft(220, 62, 96, 38);
-            _tabVaults = UIFactory.Button(panel, "TabVaults", "Vaults", 18, () => SelectTab(Tab.Vaults), out _);
+            _tabVaults = UIFactory.Button(panel, "TabVaults", Tr.T("tab.vaults"), 18, () => SelectTab(Tab.Vaults), out _);
             ((RectTransform)_tabVaults.transform).TopLeft(320, 62, 96, 38);
 
-            _search = TextBox(panel, "Search", 424, 314, "Click to search...  (right-click clears)");
+            _search = TextBox(panel, "Search", 424, 314, Tr.T("search.placeholder"));
             _search.OnChanged = _ => { _dirty = true; ScrollTop(); };
 
-            var sort = UIFactory.Button(panel, "Sort", "Sort: Name", 17, CycleSort, out _sortLabel);
+            var sort = UIFactory.Button(panel, "Sort", Tr.F("sort.label", Tr.T("sort." + _sort)), 17, CycleSort, out _sortLabel);
             ((RectTransform)sort.transform).TopLeft(748, 62, 120, 38);
 
             AmountButton(panel, "-5", 878, -5);
             AmountButton(panel, "-1", 918, -1);
-            _amount = TextBox(panel, "Amount", 958, 140, "Amount: stack");
+            _amount = TextBox(panel, "Amount", 958, 140, Tr.T("amount.placeholder"));
             _amount.DigitsOnly = true;
             _amount.MaxLength = 5;
-            _amount.Prefix = "Amount: ";
+            _amount.Prefix = Tr.T("amount.prefix");
             _amount.OnChanged = _ => { if (_hoverIndex >= 0) OnStorageHover(_hoverIndex); };
             AmountButton(panel, "+1", 1102, 1);
             AmountButton(panel, "+5", 1142, 5);
@@ -409,12 +415,12 @@ namespace StorageCore
             foreach (Category cat in Enum.GetValues(typeof(Category)))
             {
                 var c = cat;
-                var b = UIFactory.Button(catRow, "Cat" + cat, cat.ToString(), 15, () => { _category = c; UpdateCategoryButtons(); _dirty = true; ScrollTop(); }, out _);
+                var b = UIFactory.Button(catRow, "Cat" + cat, Tr.Cat(cat), 15, () => { _category = c; UpdateCategoryButtons(); _dirty = true; ScrollTop(); }, out _);
                 ((RectTransform)b.transform).TopLeft(cx, 0, 70, 32);
                 CategoryButtons[cat] = b.GetComponent<Image>();
                 cx += 73;
             }
-            var tidy = UIFactory.Button(catRow, "Tidy", "Tidy chests", 15, TidyChests, out _);
+            var tidy = UIFactory.Button(catRow, "Tidy", Tr.T("btn.tidy"), 15, TidyChests, out _);
             ((RectTransform)tidy.transform).TopLeft(leftW - 112, 0, 112, 32);
             _tidyButton = tidy.gameObject;
             UpdateCategoryButtons();
@@ -447,7 +453,7 @@ namespace StorageCore
             _vaultView = vaultHolder.gameObject;
             _vaultsLabel = UIFactory.Label(vaultHolder, "VaultInfo", "", 16, TextAnchor.MiddleLeft, UIFactory.TextDim);
             _vaultsLabel.rectTransform.TopLeft(4, 0, leftW - 210, 32);
-            var moveIn = UIFactory.Button(vaultHolder, "MoveIntoVaults", "Move into vaults", 15, MoveIntoVaults, out _);
+            var moveIn = UIFactory.Button(vaultHolder, "MoveIntoVaults", Tr.T("btn.moveintovaults"), 15, MoveIntoVaults, out _);
             ((RectTransform)moveIn.transform).TopLeft(leftW - 200, 0, 200, 32);
             _vaultContent = UIFactory.ScrollView(vaultHolder, "VaultList", out _vaultScroll);
             ((RectTransform)_vaultScroll.transform).TopLeft(0, 38, leftW, bodyH - 38);
@@ -464,7 +470,7 @@ namespace StorageCore
             float rightX = 20 + leftW + 16;
             var right = UIFactory.Image(panel, "PlayerPanel", UIFactory.PanelInner).rectTransform;
             right.TopLeft(rightX, bodyTop, RightW, bodyH);
-            var ptitle = UIFactory.Label(right, "Title", "Your inventory", 20, TextAnchor.MiddleLeft, UIFactory.TextColor);
+            var ptitle = UIFactory.Label(right, "Title", Tr.T("inv.title"), 20, TextAnchor.MiddleLeft, UIFactory.TextColor);
             ptitle.rectTransform.TopLeft(12, 6, RightW - 24, 30);
             _playerGrid = UIFactory.Rect("Grid", right);
             _playerGrid.TopLeft(12, 42, RightW - 24, 4 * (PlayerCell + 2));
@@ -473,15 +479,15 @@ namespace StorageCore
             _depositRT = UIFactory.Rect("Actions", right);
             _depositRT.TopLeft(12, 42 + 4 * (PlayerCell + 2) + 12, RightW - 24, 44);
             float bw = (RightW - 24 - 12) / 3f;
-            var depositAll = UIFactory.Button(_depositRT, "DepositAll", "Deposit all", 17, DepositAll, out _);
+            var depositAll = UIFactory.Button(_depositRT, "DepositAll", Tr.T("btn.depositall"), 17, DepositAll, out _);
             ((RectTransform)depositAll.transform).TopLeft(0, 0, bw, 44);
-            var refill = UIFactory.Button(_depositRT, "Refill", "Refill", 17, Refill, out _);
+            var refill = UIFactory.Button(_depositRT, "Refill", Tr.T("btn.refill"), 17, Refill, out _);
             ((RectTransform)refill.transform).TopLeft(bw + 6, 0, bw, 44);
-            var repair = UIFactory.Button(_depositRT, "RepairAll", "Repair all", 17, RepairAll, out _);
+            var repair = UIFactory.Button(_depositRT, "RepairAll", Tr.T("btn.repairall"), 17, RepairAll, out _);
             ((RectTransform)repair.transform).TopLeft(2 * (bw + 6), 0, bw, 44);
 
             // Small hint under the buttons (hidden when a big inventory needs the room).
-            _helpHint = UIFactory.Label(right, "HelpHint", "Press <color=#f2d173>?</color> at the top for all controls", 15, TextAnchor.MiddleCenter, UIFactory.TextDim);
+            _helpHint = UIFactory.Label(right, "HelpHint", Tr.T("help.hint"), 15, TextAnchor.MiddleCenter, UIFactory.TextDim);
             BuildHelpOverlay(panel, 20, bodyTop, PanelW - 40, bodyH); // covers the whole window body
             _depositRT.SetAsLastSibling();
 
@@ -526,7 +532,7 @@ namespace StorageCore
         private static void PickColor(Color c)
         {
             if (CurrentCore == null) return;
-            if (ObeliskColor.Set(CurrentCore, c)) SetStatus("Obelisk colour changed (everyone sees it)");
+            if (ObeliskColor.Set(CurrentCore, c)) SetStatus(Tr.T("status.colour"));
             UpdateSwatches();
         }
 
@@ -560,7 +566,23 @@ namespace StorageCore
             DestroyUI();
             _tab = tab;
             if (core != null) Open(core);
-            SetStatus("Theme: " + UIFactory.ThemeNames[next]);
+            SetStatus(Tr.F("status.theme", Tr.T("theme." + next)));
+        }
+
+        /// <summary>Language button: next language (saved in StorageCore.cfg); the window rebuilds through OnLanguageChanged.</summary>
+        private static void CycleLanguage() => Tr.CycleLanguage();
+
+        /// <summary>The texts changed language: rebuild the window (it keeps its core and tab), like a theme change.</summary>
+        internal static void OnLanguageChanged()
+        {
+            if (!IsOpen) { DestroyUI(); return; }
+            var core = CurrentCore;
+            var tab = _tab;
+            Close();
+            DestroyUI();
+            _tab = tab;
+            if (core != null) Open(core);
+            SetStatus(Tr.F("status.language", Tr.ButtonText()));
         }
 
         /// <summary>Same scroll speed as Valheim's own scroll lists (at least 3x the old speed), times the ScrollSpeed setting.</summary>
@@ -662,7 +684,7 @@ namespace StorageCore
             try { body = Util.Localize(item.GetTooltip()); }
             catch { body = ""; }
             string text = $"<size=18><b>{Util.ItemName(item)}</b></size>";
-            if (item.m_quality > 1) text += $"  <color=#ffd966>quality {item.m_quality}</color>";
+            if (item.m_quality > 1) text += "  <color=#ffd966>" + Tr.F("item.quality", item.m_quality) + "</color>";
             text += "\n" + body.Trim();
             if (!string.IsNullOrEmpty(extra)) text += "\n\n" + extra;
             _tooltipText.text = text;
@@ -698,7 +720,7 @@ namespace StorageCore
             Run("Tidy chests", null, (net, busy) =>
             {
                 int freed = net.Tidy(out int moves);
-                SetStatus((moves == 0 ? "Chests are already tidy" : $"Tidied chests: moved {moves} stacks, {freed} slots freed") + BusyNote(busy), 4f);
+                SetStatus((moves == 0 ? Tr.T("status.tidy.none") : Tr.F("status.tidy", moves, freed)) + BusyNote(busy), 4f);
             });
         }
 
@@ -743,7 +765,7 @@ namespace StorageCore
         private static void CycleSort()
         {
             _sort = (SortMode)(((int)_sort + 1) % 3);
-            _sortLabel.text = "Sort: " + _sort;
+            _sortLabel.text = Tr.F("sort.label", Tr.T("sort." + _sort));
             _dirty = true;
         }
 
@@ -766,8 +788,8 @@ namespace StorageCore
         {
             _net.SlotStats(out int used, out int total);
             int open = _net.BusyCount;
-            string info = $"{_net.All.Count} chests • {used}/{total} slots";
-            if (open > 0) info += $" • <color=#ff9a6a>{open} open by someone else</color>";
+            string info = Tr.F("info.chests", _net.All.Count, used, total);
+            if (open > 0) info += " • <color=#ff9a6a>" + Tr.F("info.open", open) + "</color>";
             _info.text = info;
 
             if (_tab == Tab.Storage) RefreshStorage();
@@ -828,44 +850,45 @@ namespace StorageCore
         // Every control, one per line: key on the left, what it does on the right. Two columns of groups.
         private static readonly string[][] HelpLeft =
         {
-            new[] { "#Storage (left side)", "" },
-            new[] { "Click item", "take a stack (or the Amount)" },
-            new[] { "Shift + click item", "take all" },
-            new[] { "Right-click item", "take one" },
-            new[] { "Ctrl + click item", "show its chests for 20 s" },
-            new[] { "Alt / middle-click item", "pin it to the top" },
-            new[] { "Tidy chests", "merge stacks, fill filtered chests" },
+            new[] { "#help.h.storage", "" },
+            new[] { "help.k.click", "help.w.click" },
+            new[] { "help.k.shiftclick", "help.w.shiftclick" },
+            new[] { "help.k.rightclick", "help.w.rightclick" },
+            new[] { "help.k.ctrlclick", "help.w.ctrlclick" },
+            new[] { "help.k.altclick", "help.w.altclick" },
+            new[] { "help.k.tidy", "help.w.tidy" },
             new[] { "", "" },
-            new[] { "#Your inventory (right side)", "" },
-            new[] { "Click your item", "store it (or the Amount)" },
-            new[] { "Right-click your item", "toggle <color=#5ad966>KEEP</color>" },
-            new[] { "Deposit all", "store all but kept / hotbar / equipped" },
-            new[] { "Refill", "top up food, meads and ammo" },
-            new[] { "Repair all", "repair with the stations in range" },
+            new[] { "#help.h.inv", "" },
+            new[] { "help.k.invclick", "help.w.invclick" },
+            new[] { "help.k.invright", "help.w.invright" },
+            new[] { "help.k.depositall", "help.w.depositall" },
+            new[] { "help.k.refill", "help.w.refill" },
+            new[] { "help.k.repair", "help.w.repair" },
         };
 
         private static readonly string[][] HelpRight =
         {
-            new[] { "#Crafting and Upgrade tabs", "" },
-            new[] { "Craft", "craft once" },
-            new[] { "Shift + Craft", "craft 10" },
-            new[] { "Ctrl + Craft", "craft as many as possible" },
+            new[] { "#help.h.craft", "" },
+            new[] { "help.k.craft", "help.w.craft" },
+            new[] { "help.k.shiftcraft", "help.w.shiftcraft" },
+            new[] { "help.k.ctrlcraft", "help.w.ctrlcraft" },
             new[] { "", "" },
-            new[] { "#Amount box", "" },
-            new[] { "-5 -1 +1 +5", "change the Amount" },
-            new[] { "Hold Shift", "buttons step by 10 / 50" },
-            new[] { "Right-click the box", "clear it" },
+            new[] { "#help.h.amount", "" },
+            new[] { "help.k.steps", "help.w.steps" },
+            new[] { "help.k.holdshift", "help.w.holdshift" },
+            new[] { "help.k.rightbox", "help.w.rightbox" },
             new[] { "", "" },
-            new[] { "#In the world", "" },
-            new[] { "Shift + E on the core", "store everything, no window" },
-            new[] { "K on a chest", "connect / disconnect it" },
-            new[] { "L on a chest", "item filter, then category tags" },
-            new[] { "Shift + L on a chest", "remove the filter" },
+            new[] { "#help.h.world", "" },
+            new[] { "help.k.shifte", "help.w.shifte" },
+            new[] { "help.k.k", "help.w.k" },
+            new[] { "help.k.l", "help.w.l" },
+            new[] { "help.k.shiftl", "help.w.shiftl" },
             new[] { "", "" },
-            new[] { "#Window", "" },
-            new[] { "Category buttons", "filter storage and crafting" },
-            new[] { "Colour dots (top)", "obelisk glow colour, for everyone" },
-            new[] { "Theme", "change the window colours" },
+            new[] { "#help.h.window", "" },
+            new[] { "help.k.cats", "help.w.cats" },
+            new[] { "help.k.dots", "help.w.dots" },
+            new[] { "help.k.theme", "help.w.theme" },
+            new[] { "help.k.lang", "help.w.lang" },
         };
 
         private static void BuildHelpOverlay(Transform panel, float x, float y, float w, float h)
@@ -873,12 +896,12 @@ namespace StorageCore
             var bg = UIFactory.Image(panel, "HelpOverlay", UIFactory.Dark);
             bg.rectTransform.TopLeft(x, y, w, h);
             bg.gameObject.AddComponent<Outline>().effectColor = UIFactory.Border;
-            var title = UIFactory.Label(bg.transform, "Title", "Controls", 24, TextAnchor.MiddleLeft, UIFactory.Accent);
+            var title = UIFactory.Label(bg.transform, "Title", Tr.T("help.title"), 24, TextAnchor.MiddleLeft, UIFactory.Accent);
             title.rectTransform.TopLeft(20, 10, w - 40, 34);
             float colW = (w - 60) / 2f;
             HelpColumn(bg.transform, HelpLeft, 20, 54, colW, h - 100);
             HelpColumn(bg.transform, HelpRight, 40 + colW, 54, colW, h - 100);
-            var close = UIFactory.Label(bg.transform, "Close", "Click <color=#f2d173>?</color> again to close", 15, TextAnchor.MiddleRight, UIFactory.TextDim);
+            var close = UIFactory.Label(bg.transform, "Close", Tr.T("help.close"), 15, TextAnchor.MiddleRight, UIFactory.TextDim);
             close.rectTransform.TopLeft(20, h - 40, w - 40, 30);
             _helpOverlay = bg.gameObject;
             _helpOverlay.SetActive(false);
@@ -890,8 +913,8 @@ namespace StorageCore
             var what = new List<string>();
             foreach (var l in lines)
             {
-                if (l[0].StartsWith("#")) { keys.Add($"<b><color=#e8dcc4>{l[0].Substring(1)}</color></b>"); what.Add(""); }
-                else { keys.Add(l[0]); what.Add(l[1]); }
+                if (l[0].StartsWith("#")) { keys.Add($"<b><color=#e8dcc4>{Tr.T(l[0].Substring(1))}</color></b>"); what.Add(""); }
+                else { keys.Add(l[0].Length == 0 ? "" : Tr.T(l[0])); what.Add(l[1].Length == 0 ? "" : Tr.T(l[1])); }
             }
             var k = UIFactory.Label(parent, "Keys", string.Join("\n", keys.ToArray()), 18, TextAnchor.UpperLeft, UIFactory.KeyColor);
             k.rectTransform.TopLeft(x, y, w, h);
@@ -966,8 +989,8 @@ namespace StorageCore
         {
             var stations = CoreCrafting.StationsNear(CurrentCore.transform.position);
             _stationsLabel.text = stations.Count == 0
-                ? "No crafting stations in range — only recipes that need no station are shown."
-                : "Stations in range: " + string.Join(", ", stations.Values.Select(s => $"{Util.Localize(s.m_name)} {s.GetLevel()}"));
+                ? Tr.T("craft.nostations")
+                : Tr.F("craft.stations", string.Join(", ", stations.Values.Select(s => $"{Util.Localize(s.m_name)} {s.GetLevel()}")));
 
             _options = _tab == Tab.Upgrade
                 ? CoreCrafting.Upgrades(CurrentCore, _net, _search.Value)
@@ -975,7 +998,7 @@ namespace StorageCore
             if (_category != Category.All)
                 _options = _options.Where(o => InCategory(o.IsUpgrade ? o.UpgradeItem : o.Recipe.m_item.m_itemData, _category)).ToList();
             if (_tab == Tab.Upgrade && _options.Count == 0)
-                _stationsLabel.text += "   —   nothing in your inventory can be upgraded here";
+                _stationsLabel.text += "   —   " + Tr.T("craft.noupgrades");
             while (CraftRows.Count < _options.Count)
             {
                 int index = CraftRows.Count;
@@ -1003,8 +1026,8 @@ namespace StorageCore
             foreach (var v in _vaults) { used += Vault.UsedSlots(v); total += Vault.TotalSlots(v); }
             int others = _net.All.Count - _vaults.Count;
             _vaultsLabel.text = _vaults.Count == 0
-                ? "No Rune Vaults in range - build some (Hammer → Crafting tab)."
-                : $"{_vaults.Count} vault{(_vaults.Count == 1 ? "" : "s")} • {used}/{total} slots • {others} other chest{(others == 1 ? "" : "s")}";
+                ? Tr.T("vaults.none")
+                : Tr.F("vaults.summary", _vaults.Count, used, total, others);
 
             while (VaultRows.Count < _vaults.Count)
             {
@@ -1034,11 +1057,11 @@ namespace StorageCore
                 row.Root.SetActive(true);
                 var v = _vaults[i];
                 int tier = Vault.Tier(v);
-                string mat = TierMaterial[Mathf.Clamp(tier, 1, TierMaterial.Length) - 1];
+                string mat = Tr.T("vault.mat." + Mathf.Clamp(tier, 1, TierMaterial.Length));
                 int dist = Mathf.RoundToInt((v.transform.position - core).magnitude);
                 row.Icon.sprite = VaultPiece.Icon;
                 row.Icon.enabled = VaultPiece.Icon != null;
-                row.Name.text = $"{VaultPiece.DisplayName} · Tier {tier} ({mat})   {Vault.UsedSlots(v)}/{Vault.TotalSlots(v)} slots" +
+                row.Name.text = $"{VaultPiece.DisplayName} · {Tr.F("vault.tier", tier)} ({mat})   {Tr.F("vault.slots", Vault.UsedSlots(v), Vault.TotalSlots(v))}" +
                                 $"  <color=#8a7f6e>{dist} m</color>";
 
                 var filter = ChestFilter.Get(v);
@@ -1046,7 +1069,7 @@ namespace StorageCore
                 var next = VaultTiers.Get(tier + 1);
                 bool can = false;
                 string nextText;
-                if (next == null) nextText = "<color=#8a7f6e>Highest tier</color>";
+                if (next == null) nextText = "<color=#8a7f6e>" + Tr.T("vault.highest") + "</color>";
                 else
                 {
                     can = true;
@@ -1063,13 +1086,13 @@ namespace StorageCore
                     {
                         bool near = CraftingStation.HaveBuildStationInRange(st.m_name, v.transform.position) != null;
                         if (!near) can = false;
-                        parts.Add(near ? $"<color=#bfe6a0>{Util.Localize(st.m_name)} in range</color>"
-                                       : $"<color=#ff8a6a>needs a {Util.Localize(st.m_name)} near it</color>");
+                        parts.Add(near ? "<color=#bfe6a0>" + Tr.F("vault.inrange", Util.Localize(st.m_name)) + "</color>"
+                                       : "<color=#ff8a6a>" + Tr.F("vault.needsnear", Util.Localize(st.m_name)) + "</color>");
                     }
-                    nextText = $"Next: Tier {next.Number} – " + string.Join("  ", parts.ToArray());
+                    nextText = Tr.F("vault.nexttier", next.Number) + " – " + string.Join("  ", parts.ToArray());
                 }
                 row.Reqs.text = filterText + nextText;
-                row.CraftLabel.text = next == null ? "Max" : can ? "Upgrade" : "—";
+                row.CraftLabel.text = next == null ? Tr.T("btn.max") : can ? Tr.T("btn.upgrade") : "—";
                 row.CraftButton.GetComponent<Image>().color = can ? UIFactory.ButtonActive : UIFactory.ButtonBg;
             }
         }
@@ -1077,14 +1100,14 @@ namespace StorageCore
         private static void OnVaultHover(int index)
         {
             if (index >= _vaults.Count) return;
-            _hover = $"<b>{VaultPiece.DisplayName}</b> tier {Vault.Tier(_vaults[index])}   <color=#a89c88>•   Click: show it (glows 20 s)   •   Upgrade: materials from your inventory and the chests</color>";
+            _hover = $"<b>{VaultPiece.DisplayName}</b> {Tr.F("vault.tier", Vault.Tier(_vaults[index]))}   <color=#a89c88>•   {Tr.T("vault.hover.help")}</color>";
         }
 
         private static void OnVaultLocate(int index)
         {
             if (index >= _vaults.Count || _vaults[index] == null) return;
             Locator.Highlight(new[] { _vaults[index] }, 20f);
-            SetStatus("The vault glows for 20 s");
+            SetStatus(Tr.T("status.vaultglows"));
         }
 
         private static void OnVaultUpgrade(int index)
@@ -1101,8 +1124,8 @@ namespace StorageCore
                 int moves = net.MoveIntoVaults(out var emptied);
                 if (emptied.Count > 0) Locator.Highlight(emptied, 20f);
                 SetStatus(moves == 0
-                    ? "Nothing to move: the vaults are full, or the chests' filters keep their items" + BusyNote(busy)
-                    : $"Moved {moves} stack{(moves == 1 ? "" : "s")} into vaults – {emptied.Count} chest{(emptied.Count == 1 ? " is" : "s are")} empty now and glow for 20 s" + BusyNote(busy), 6f);
+                    ? Tr.T("status.move.none") + BusyNote(busy)
+                    : Tr.N("status.move", moves, moves, emptied.Count) + BusyNote(busy), 6f);
             });
         }
 
@@ -1112,13 +1135,13 @@ namespace StorageCore
             _hoverIndex = index;
             if (index >= _entries.Count) return;
             var e = _entries[index];
-            string q = e.Sample.m_quality > 1 ? $" (quality {e.Sample.m_quality})" : "";
+            string q = e.Sample.m_quality > 1 ? " (" + Tr.F("item.quality", e.Sample.m_quality) + ")" : "";
             int typed = TypedAmount;
-            string left = typed > 0 ? $"Left: take {typed}" : "Left: take stack";
-            _hover = $"<b>{e.DisplayName}</b>{q}  ×{e.Count}  <color=#a89c88>in {e.Chests} chest{(e.Chests == 1 ? "" : "s")}   •   {left}   Shift: all   Right: one   Ctrl: show chests   Alt: pin</color>";
+            string left = typed > 0 ? Tr.F("hover.take.n", typed) : Tr.T("hover.take.stack");
+            _hover = $"<b>{e.DisplayName}</b>{q}  ×{e.Count}  <color=#a89c88>{Tr.N("hover.inchests", e.Chests, e.Chests)}   •   {left}   {Tr.T("hover.storage.keys")}</color>";
             if (index < StorageCells.Count)
                 ShowTooltip((RectTransform)StorageCells[index].Root.transform, e.Sample,
-                    $"<color=#a89c88>{e.Count} stored in {e.Chests} chest{(e.Chests == 1 ? "" : "s")}</color>");
+                    "<color=#a89c88>" + Tr.N("tooltip.stored", e.Chests, e.Count, e.Chests) + "</color>");
         }
 
         private static void OnStorageClick(int index, PointerEventData.InputButton button)
@@ -1133,7 +1156,7 @@ namespace StorageCore
             if (button == PointerEventData.InputButton.Middle || (alt && button == PointerEventData.InputButton.Left))
             {
                 bool pinned = PinList.Toggle(e.Sample);
-                SetStatus(pinned ? $"Pinned {e.DisplayName}" : $"Unpinned {e.DisplayName}");
+                SetStatus(Tr.F(pinned ? "status.pinned" : "status.unpinned", e.DisplayName));
                 _dirty = true;
                 return;
             }
@@ -1141,7 +1164,7 @@ namespace StorageCore
             {
                 var chests = _net.Holding(e.Key);
                 Locator.Highlight(chests, 20f);
-                SetStatus($"{e.DisplayName}: {chests.Count} chest{(chests.Count == 1 ? "" : "s")} glowing for 20 s");
+                SetStatus(Tr.N("status.glowing", chests.Count, e.DisplayName, chests.Count));
                 return;
             }
 
@@ -1156,8 +1179,8 @@ namespace StorageCore
             {
                 var p = Player.m_localPlayer;
                 int moved = net.Take(key, amount, p.GetInventory());
-                if (moved <= 0) SetStatus(busy > 0 ? "<color=#ff9a6a>Those chests are in use by someone else right now - try again in a moment</color>" : "<color=#ff9a6a>Your inventory is full</color>");
-                else SetStatus($"Took {moved}× {display}" + (moved < amount ? BusyNote(busy) : ""));
+                if (moved <= 0) SetStatus("<color=#ff9a6a>" + Tr.T(busy > 0 ? "status.chestsbusy" : "status.invfull") + "</color>");
+                else SetStatus(Tr.F("status.took", moved, display) + (moved < amount ? BusyNote(busy) : ""));
             });
         }
 
@@ -1174,10 +1197,10 @@ namespace StorageCore
         {
             var it = PlayerItemAt(index);
             if (it == null) { _hover = ""; HideTooltip(); return; }
-            string keep = KeepList.Contains(it) ? " <color=#5ad966>[KEEP]</color>" : "";
-            string eq = it.m_equipped ? " <color=#8ac8ff>[equipped]</color>" : "";
+            string keep = KeepList.Contains(it) ? " <color=#5ad966>" + Tr.T("badge.keep") + "</color>" : "";
+            string eq = it.m_equipped ? " <color=#8ac8ff>" + Tr.T("badge.equipped") + "</color>" : "";
             if (index < PlayerCells.Count) ShowTooltip((RectTransform)PlayerCells[index].Root.transform, it);
-            _hover = $"<b>{Util.ItemName(it)}</b> ×{it.m_stack}{keep}{eq}   <color=#a89c88>•   {(TypedAmount > 0 ? $"Left: store {TypedAmount}" : "Left: store")}   Right: toggle keep</color>";
+            _hover = $"<b>{Util.ItemName(it)}</b> ×{it.m_stack}{keep}{eq}   <color=#a89c88>•   {(TypedAmount > 0 ? Tr.F("hover.store.n", TypedAmount) : Tr.T("hover.store"))}   {Tr.T("hover.togglekeep")}</color>";
         }
 
         private static void OnPlayerClick(int index, PointerEventData.InputButton button)
@@ -1190,7 +1213,7 @@ namespace StorageCore
             if (button == PointerEventData.InputButton.Right)
             {
                 bool now = KeepList.Toggle(it);
-                SetStatus(now ? $"{Util.ItemName(it)} will be kept" : $"{Util.ItemName(it)} is no longer kept");
+                SetStatus(Tr.F(now ? "status.kept" : "status.notkept", Util.ItemName(it)));
                 _dirty = true;
                 OnPlayerHover(index);
                 return;
@@ -1198,7 +1221,7 @@ namespace StorageCore
             if (button != PointerEventData.InputButton.Left) return;
             if (it.m_equipped)
             {
-                SetStatus("<color=#ff9a6a>Unequip the item first</color>");
+                SetStatus("<color=#ff9a6a>" + Tr.T("status.unequip") + "</color>");
                 return;
             }
             string name = Util.ItemName(it);
@@ -1209,9 +1232,9 @@ namespace StorageCore
                 if (!p.GetInventory().ContainsItem(it)) return; // moved or used up in the meantime
                 int w = Mathf.Min(want, it.m_stack);
                 int n = net.Deposit(p.GetInventory(), it, w);
-                if (n <= 0) SetStatus("<color=#ff9a6a>No room in the connected chests</color>" + BusyNote(busy));
-                else if (n < w) SetStatus($"Stored {n}× {name} ({w - n} did not fit)" + BusyNote(busy));
-                else SetStatus($"Stored {n}× {name}");
+                if (n <= 0) SetStatus("<color=#ff9a6a>" + Tr.T("status.noroom") + "</color>" + BusyNote(busy));
+                else if (n < w) SetStatus(Tr.F("status.storedpartial", n, name, w - n) + BusyNote(busy));
+                else SetStatus(Tr.F("status.stored", n, name));
             });
         }
 
@@ -1222,8 +1245,8 @@ namespace StorageCore
             Run("Deposit all", null, (net, busy) =>
             {
                 net.DepositAll(Player.m_localPlayer, out int items, out int stacks, out int leftover);
-                string msg = items > 0 ? $"Stored {items} items ({stacks} stacks)" : "Nothing to store";
-                if (leftover > 0) msg += $" — <color=#ff9a6a>{leftover} did not fit</color>" + BusyNote(busy);
+                string msg = items > 0 ? Tr.F("deposit.stored", items, stacks) : Tr.T("deposit.nothing");
+                if (leftover > 0) msg += " — <color=#ff9a6a>" + Tr.F("deposit.leftover", leftover) + "</color>" + BusyNote(busy);
                 SetStatus(msg, 4f);
             });
         }
@@ -1236,17 +1259,17 @@ namespace StorageCore
             Run("Refill", _net.HoldingAny(carried), (net, busy) =>
             {
                 net.Refill(Player.m_localPlayer.GetInventory(), out int items, out int stacks);
-                SetStatus(items > 0 ? $"Refilled {stacks} stack{(stacks == 1 ? "" : "s")} (+{items} items)" + BusyNote(busy)
-                                    : "Nothing to refill (food, meads and ammo are already full or not in storage)" + BusyNote(busy), 4f);
+                SetStatus(items > 0 ? Tr.N("status.refilled", stacks, stacks, items) + BusyNote(busy)
+                                    : Tr.T("status.refill.none") + BusyNote(busy), 4f);
             });
         }
 
         private static void RepairAll()
         {
             CoreRepair.RepairAll(CurrentCore, out int repaired, out string problems);
-            string msg = repaired > 0 ? $"Repaired {repaired} item{(repaired == 1 ? "" : "s")}" : "Nothing repaired";
+            string msg = repaired > 0 ? Tr.N("status.repaired", repaired, repaired) : Tr.T("status.repaired.none");
             if (!string.IsNullOrEmpty(problems)) msg += $" <color=#ff9a6a>— {problems}</color>";
-            else if (repaired == 0) msg = "Nothing needs repairing";
+            else if (repaired == 0) msg = Tr.T("status.repair.notneeded");
             SetStatus(msg, 5f);
             _dirty = true;
         }
@@ -1269,7 +1292,7 @@ namespace StorageCore
             var o = _options[index];
             if (!o.CanCraft)
             {
-                SetStatus(o.StationProblem ?? "<color=#ff9a6a>Missing materials</color>");
+                SetStatus(o.StationProblem ?? "<color=#ff9a6a>" + Tr.T("status.missing") + "</color>");
                 return;
             }
             var ingredients = _net.HoldingAny(new HashSet<string>(o.Reqs.Select(r => r.Name)));
@@ -1278,7 +1301,7 @@ namespace StorageCore
                 Run("Upgrade", ingredients, (net, busy) =>
                 {
                     bool ok = CoreCrafting.Upgrade(o, net);
-                    SetStatus(ok ? $"Upgraded {o.Name} to quality {o.Quality}" : "<color=#ff9a6a>Could not upgrade - materials missing</color>" + BusyNote(busy));
+                    SetStatus(ok ? Tr.F("status.upgraded", o.Name, o.Quality) : "<color=#ff9a6a>" + Tr.T("status.upgradefailed") + "</color>" + BusyNote(busy));
                 });
                 return;
             }
@@ -1286,8 +1309,8 @@ namespace StorageCore
             Run("Craft", ingredients, (net, busy) =>
             {
                 int n = CoreCrafting.Craft(o, times, net, out int items);
-                SetStatus(n > 0 ? $"Crafted {Mathf.Max(n, items)}× {o.Name}" + (n < times ? BusyNote(busy) : "")
-                                : "<color=#ff9a6a>Could not craft - materials missing</color>" + BusyNote(busy));
+                SetStatus(n > 0 ? Tr.F("status.crafted", Mathf.Max(n, items), o.Name) + (n < times ? BusyNote(busy) : "")
+                                : "<color=#ff9a6a>" + Tr.T("status.craftfailed") + "</color>" + BusyNote(busy));
             });
         }
     }
@@ -1396,7 +1419,7 @@ namespace StorageCore
             v.Reqs.rectTransform.Place(new Vector2(0, 0), new Vector2(1, 1), new Vector2(68, 5), new Vector2(-130, -30));
             v.Reqs.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            v.CraftButton = UIFactory.Button(bg.transform, "Craft", "Craft", 18, null, out v.CraftLabel);
+            v.CraftButton = UIFactory.Button(bg.transform, "Craft", Tr.T("btn.craft"), 18, null, out v.CraftLabel);
             ((RectTransform)v.CraftButton.transform).Place(new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-120, -20), new Vector2(-10, 20));
             return v;
         }
@@ -1409,7 +1432,7 @@ namespace StorageCore
             Icon.sprite = icon;
             Icon.enabled = icon != null;
 
-            string amount = o.IsUpgrade ? $"  <color=#ffd966>quality {o.Quality - 1} → {o.Quality}</color>"
+            string amount = o.IsUpgrade ? "  <color=#ffd966>" + Tr.F("item.qualityup", o.Quality - 1, o.Quality) + "</color>"
                           : r.m_amount > 1 ? $" ×{r.m_amount}" : "";
             string station = o.Station != null ? $"  <color=#8a7f6e>({Util.Localize(o.Station.m_name)})</color>" : "";
             Name.text = (o.CanCraft ? o.Name : $"<color=#8a7f6e>{o.Name}</color>") + amount + station;
@@ -1420,13 +1443,13 @@ namespace StorageCore
                 string col = q.Have >= q.Need ? "#bfe6a0" : "#ff8a6a";
                 parts.Add($"<color={col}>{Util.Localize(q.Item.m_itemData.m_shared.m_name)} {Util.ShortCount(q.Have)}/{q.Need}</color>");
             }
-            string sep = o.OnlyOneIngredient ? "  or  " : "   ";
+            string sep = o.OnlyOneIngredient ? "  " + Tr.T("craft.or") + "  " : "   ";
             string reqText = string.Join(sep, parts.ToArray());
             if (o.StationProblem != null) reqText = $"<color=#ff9a6a>{o.StationProblem}</color>   " + reqText;
             Reqs.text = reqText;
 
-            if (o.IsUpgrade) CraftLabel.text = o.CanCraft ? "Upgrade" : "—";
-            else CraftLabel.text = o.CanCraft ? (o.MaxCrafts > 1 ? $"Craft ({Util.ShortCount(o.MaxCrafts)})" : "Craft") : "—";
+            if (o.IsUpgrade) CraftLabel.text = o.CanCraft ? Tr.T("btn.upgrade") : "—";
+            else CraftLabel.text = o.CanCraft ? (o.MaxCrafts > 1 ? Tr.F("btn.craftn", Util.ShortCount(o.MaxCrafts)) : Tr.T("btn.craft")) : "—";
             CraftButton.GetComponent<Image>().color = o.CanCraft ? UIFactory.ButtonActive : UIFactory.ButtonBg;
         }
     }

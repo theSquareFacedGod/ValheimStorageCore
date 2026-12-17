@@ -69,9 +69,9 @@ namespace StorageCore
             }
             return Util.Localize(
                 CorePiece.DisplayName +
-                "\n[<color=yellow><b>$KEY_Use</b></color>] Open" +
-                "\n[<color=yellow><b>Shift + $KEY_Use</b></color>] Deposit carried items" +
-                $"\n<color=#b0b0b0>{_cachedCount} chests connected (radius {ConfigSync.CoreRadius:0} m)</color>");
+                "\n[<color=yellow><b>$KEY_Use</b></color>] " + Tr.T("core.hover.open") +
+                "\n[<color=yellow><b>Shift + $KEY_Use</b></color>] " + Tr.T("core.hover.deposit") +
+                "\n<color=#b0b0b0>" + Tr.F("core.hover.chests", _cachedCount, ConfigSync.CoreRadius.ToString("0")) + "</color>");
         }
 
         public string GetHoverName() => CorePiece.DisplayName;
@@ -96,7 +96,7 @@ namespace StorageCore
             var net = StorageNetwork.ForCore(this);
             if (net.All.Count == 0)
             {
-                Util.Message("No chests connected to this Storage Core", true);
+                Util.Message(Tr.T("core.msg.nochests"), true);
                 return;
             }
             Ownership.Use(net.All, () =>
@@ -106,8 +106,8 @@ namespace StorageCore
                 long t = Diagnostics.PerfStart();
                 net.DepositAll(player, out int items, out int stacks, out int leftover);
                 Diagnostics.PerfEnd(t, "Deposit all (Shift + E)", () => StorageUI.NetSize(net));
-                string msg = items > 0 ? $"Stored {items} items ({stacks} stacks)" : "Nothing to store";
-                if (leftover > 0) msg += $" — {leftover} did not fit";
+                string msg = items > 0 ? Tr.F("deposit.stored", items, stacks) : Tr.T("deposit.nothing");
+                if (leftover > 0) msg += " — " + Tr.F("deposit.leftover", leftover);
                 Util.Message(msg, true);
                 StorageUI.RefreshIfOpen();
             });

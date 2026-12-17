@@ -170,6 +170,17 @@ older version cannot see Rune Vaults. Installing it on a dedicated server is rec
 are used by everyone: core radius, build costs of the core and the vault, the vault tier table, only player-built
 chests, whether stations and building use chest materials, and whether Repair all needs a station.
 
+## Languages
+
+The mod's texts are in English, German, Simplified Chinese, Russian and Spanish. They follow the game's language
+(setting `Language = Auto`); the language button at the top of the core window switches them. Item and station names
+come from Valheim. The search box works with input methods (Chinese Pinyin, Japanese, Korean ...).
+
+Own translation: set `WriteTranslationFile = true`, start the game and edit
+`BepInEx/config/StorageCore.translation.<Language>.yaml` (Valheim's language name, e.g. `French`). Texts changed there
+replace the built-in ones, also for languages the mod does not ship. Delete the lines you did not change, so later
+updates of the built-in texts still reach you.
+
 ## Configuration
 
 `BepInEx/config/StorageCore.cfg` (created after the first start). Keep lists and pins are stored per character in
@@ -179,7 +190,6 @@ chests, whether stations and building use chest materials, and whether Repair al
 
 ## Known limitations
 
-- English only.
 - The recipe list in the core's Crafting tab is built by the mod from Valheim's rules (known recipe, station and
   station level in range, materials). Extra conditions that other mods add to recipes may not show up in that list;
   use the normal station for those.

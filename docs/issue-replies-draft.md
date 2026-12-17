@@ -3,7 +3,7 @@
 ## Issue #1 – Chinese IME input in search
 
 Thanks for the report! The search box was a custom text box that never asked Windows to switch the input method on, so
-Pinyin could not work there. This is fixed in 1.2.1: the input method turns on while the search box is
+Pinyin could not work there. This is fixed in 1.3.0: the input method turns on while the search box is
 active, the text you are still typing is shown until you pick the characters, and Enter/Backspace go to the input method
 while it is open. The search already matches item names in your game language, so Chinese item names will be found.
 
@@ -14,10 +14,12 @@ I tested it with Microsoft Pinyin (typing `mutou` and picking 木头 filters the
 
 Thanks! Two parts:
 
-**Translations:** planned. The idea is a config option that creates a translation file for your game language in the
-config folder; you fill in the texts and the mod uses them (anything not translated stays English). Item and station
-names are already translated by Valheim itself. A built-in machine translation won't be added: it would make the mod
-much bigger and the results are usually poor, while a translation file can be shared by the community.
+**Translations:** done in 1.3.0. The mod now ships German, Simplified Chinese, Russian and Spanish besides English; it
+follows your game language, and there is a language button at the top of the core window. For any other language (or
+to fix a text) set `WriteTranslationFile = true` in `StorageCore.cfg`: the mod writes
+`BepInEx/config/StorageCore.translation.<Language>.yaml`, and the texts you change there are used (anything you leave
+out stays as built in). Item and station names are translated by Valheim itself. If you translate it into your
+language, feel free to post the file here and I can include it.
 
 **SeneaL UI:** could you tell me what exactly goes wrong when both mods are used? For example:
 - does SeneaL UI's crafting window or build menu show the wrong material counts (items in the core's chests missing)?

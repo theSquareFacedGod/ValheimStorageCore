@@ -33,7 +33,7 @@ namespace StorageCore
             var usedStations = new HashSet<CraftingStation>();
             foreach (var item in worn)
             {
-                if (!item.m_shared.m_canBeReparied) { Count(missing, "can't be repaired"); continue; }
+                if (!item.m_shared.m_canBeReparied) { Count(missing, Tr.T("repair.cant")); continue; }
 
                 CraftingStation station = null;
                 if (!free)
@@ -41,15 +41,16 @@ namespace StorageCore
                     var recipe = ObjectDB.instance.GetRecipe(item);
                     if (recipe == null || (recipe.m_craftingStation == null && recipe.m_repairStation == null))
                     {
-                        Count(missing, "no station can repair");
+                        Count(missing, Tr.T("repair.nostation"));
                         continue;
                     }
                     station = FindStation(stations, recipe, item, player);
                     if (station == null)
                     {
                         var needed = recipe.m_repairStation ?? recipe.m_craftingStation;
-                        string lvl = recipe.m_minStationLevel > 1 ? $" level {recipe.m_minStationLevel}" : "";
-                        Count(missing, $"needs {Util.Localize(needed.m_name)}{lvl}");
+                        Count(missing, recipe.m_minStationLevel > 1
+                            ? Tr.F("repair.needslevel", Util.Localize(needed.m_name), recipe.m_minStationLevel)
+                            : Tr.F("repair.needs", Util.Localize(needed.m_name)));
                         continue;
                     }
                 }

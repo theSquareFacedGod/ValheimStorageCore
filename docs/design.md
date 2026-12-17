@@ -201,7 +201,7 @@ sender. Older clients read the fields they know and ignore the rest.
   **5/5** (pieces registered without graphics, same settings, version warning, server knows the test objects).
 
 ### Partially done / not verified
-- IME input in the core window's search box (GitHub issue #1, 2026-12-16, released in 1.2.1): `SearchBox` switches the
+- IME input in the core window's search box (GitHub issue #1, 2026-12-16, released in 1.3.0): `SearchBox` switches the
   input method on while focused (Input System `Keyboard.SetIMEEnabled`, legacy `Input.imeCompositionMode` as a
   fallback), shows the composition in gold and ignores Enter/Backspace/Esc while composing (the window's own Esc check
   too, via `SearchBox.ImeBusy`). With `LogEveryTransfer` on it logs `[UI] IME on/off` and every non-ASCII character
@@ -215,7 +215,7 @@ sender. Older clients read the fields they know and ignore the rest.
 - Esc in the **amount** box closed the whole core window instead of only leaving the box (older bug, found in the IME
   test). Cause, confirmed by the debug log: the box's IMGUI `OnGUI` handled Esc first and left the box, then
   `StorageUI.Tick` saw the same Esc via `ZInput.GetKeyDown` with no box focused and closed the window. Fixed
-  2026-12-17 (1.2.1): a box records the frame it handled Enter/Esc/Tab (`SearchBox.KeyHandledFrame`), and the
+  2026-12-17 (1.3.0): a box records the frame it handled Enter/Esc/Tab (`SearchBox.KeyHandledFrame`), and the
   window ignores Esc/Tab for two frames after that. Tested in game: Esc in the amount box 3/3 times only left the box,
   Esc in the search box too, a plain Esc afterwards closes the window. Debug log (`LogEveryTransfer`):
   `[UI] Escape in Amount (frame N): box left` and `[UI] Esc in window (frame N): ... box used it=True`.
@@ -226,7 +226,7 @@ sender. Older clients read the fields they know and ignore the rest.
   it cannot act as a second player in tests; chests near players are always owned by clients.
 
 ### Missing (known limitations, from README / conversation)
-- English only. Controller support was proposed for 1.2.0; whether the window works with a controller today is **unclear**.
+- Translations (GitHub issue #2, 1.3.0): every player-visible text goes through `Tr` (`src/Tr.cs`, English table, 257`n  texts); German, Simplified Chinese, Russian and Spanish are embedded files `assets/lang/<Valheim language>.yaml`; a`n  player file `BepInEx/config/StorageCore.translation.<Language>.yaml` overrides single texts (`WriteTranslationFile``n  writes / completes it). Setting `Language` (Auto = game language) and a language button in the core window. Piece`n  names/descriptions are language-independent tokens (`$storagecore_piece_*`) added to Valheim's localization, because`n  Valheim saves known pieces by `m_name`; old English names are carried over on `Player.Load`. Log lines stay English.`n  **Tested 2026-12-17 in game**: all five languages in the core window and controls overlay (after shortening texts that`n  did not fit), hover texts of core/vault/chests, build menu names and descriptions (Spanish), language button, the`n  template file and a user override. Translations were written by Claude: German still needs a review by the user,`n  Chinese/Russian/Spanish have not been checked by native speakers. Vault panel texts not looked at in game.`n- Controller support was proposed for 1.2.0; whether the window works with a controller today is **unclear**.
 - Core crafts always use the default style (`m_craftVariant = 0`); no variant picker.
 - The core recipe list is the mod's own; extra conditions other mods add to recipes may not show.
 - Special upgrade stations (e.g. OdinBet Forge of Potential upgraders) stay vanilla-only.
@@ -274,10 +274,10 @@ sender. Older clients read the fields they know and ignore the rest.
    (`.github/ISSUE_TEMPLATE/`), Thunderstore `website_url` points to GitHub. Only branch: `main`.
 2. When a friend is available: `storagecore_mptest` + hand checks L3/L5 (building/crafting together).
 3. Answer issues; pick the next feature from §6 with the user.
-4. 1.2.1 prepared 2026-12-17 on `main` (IME search box for #1 + amount-box Esc fix, both tested in game): upload to
-   Thunderstore, tag `v1.2.1`, post the replies in `docs/issue-replies-draft.md`, then delete that file.
-5. Open issues (2026-12-16): #1 Chinese IME in search (fixed in 1.2.1); #2 translations (planned: English
-   defaults in code, optional per-language `key: text` file in `BepInEx/config/`, no machine translation) and SeneaL UI
+4. 1.3.0 prepared 2026-12-17 on `main` (IME search box for #1, translations for #2, amount-box Esc fix; all tested in
+   game): user reviews the German texts, then upload to Thunderstore, tag `v1.3.0`, post the replies in
+   `docs/issue-replies-draft.md`, then delete that file.
+5. Open issues (2026-12-16): #1 Chinese IME in search (fixed in 1.3.0); #2 translations (done in 1.3.0) and SeneaL UI
    support (closed-source UI mod that replaces the crafting window/build menu; its material counter probably does not
    see core chests - waiting for the reporter to say what breaks).
 

@@ -13,7 +13,10 @@ namespace StorageCore
     internal static class VaultPiece
     {
         public const string PrefabName = "piece_storagevault"; // fixed once released: saves depend on it
-        public const string DisplayName = "Rune Vault";
+        public const string ContainerName = "Rune Vault"; // container name stays English: other mods match chests by name
+
+        /// <summary>Name shown to players, in the chosen language.</summary>
+        public static string DisplayName => Tr.T("vault.name");
         public const int Width = 8;
         public const int Tier1Rows = 2;
 
@@ -71,7 +74,7 @@ namespace StorageCore
             }
 
             // Own name: other mods that resize chests by name (e.g. Valheim Plus) leave the vault alone.
-            container.m_name = DisplayName;
+            container.m_name = ContainerName;
             container.m_width = Width;
             container.m_height = Tier1Rows;
             container.m_privacy = Container.PrivacySetting.Public;
@@ -82,9 +85,8 @@ namespace StorageCore
             container.m_destroyedLootPrefab = CratePrefab(prefabs); // destroyed by damage: contents into crates
 
             var workbench = CorePiece.Find(prefabs, "piece_workbench");
-            piece.m_name = DisplayName;
-            piece.m_description = "Stone storage block for the Storage Core: 16 slots, filled and emptied through the core. " +
-                                  "Can only be removed when empty.";
+            piece.m_name = Tr.TokenVault; // language-independent (saved as known piece)
+            piece.m_description = Tr.TokenDescVault;
             piece.m_craftingStation = workbench ? workbench.GetComponent<CraftingStation>() : null;
             var wbPiece = workbench ? workbench.GetComponent<Piece>() : null;
             if (wbPiece != null) piece.m_category = wbPiece.m_category; // same tab as the Storage Core

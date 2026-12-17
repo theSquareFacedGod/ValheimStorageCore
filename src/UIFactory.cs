@@ -158,6 +158,17 @@ namespace StorageCore
             return t;
         }
 
+        /// <summary>
+        /// Keeps a one-line label (window titles) on one line: lowers the font size until the text fits the width.
+        /// Translated titles are often much longer than "Storage Core".
+        /// </summary>
+        public static void FitOneLine(Text t, float width, int minSize)
+        {
+            if (t == null) return;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            while (t.fontSize > minSize && t.preferredWidth > width) t.fontSize--;
+        }
+
         public static Button Button(Transform parent, string name, string text, int size, Action onClick, out Text label)
         {
             var img = Image(parent, name, ButtonBg);
@@ -177,6 +188,10 @@ namespace StorageCore
             });
             label = Label(img.transform, "Label", text, size, TextAnchor.MiddleCenter, TextColor);
             label.rectTransform.Fill(2);
+            // Translated button texts are often longer than the English ones: shrink them instead of cutting them off.
+            label.resizeTextForBestFit = true;
+            label.resizeTextMaxSize = size;
+            label.resizeTextMinSize = Mathf.Max(8, size - 7);
             return btn;
         }
 

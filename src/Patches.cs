@@ -21,6 +21,10 @@ namespace StorageCore
             Patch(h, typeof(ZNetScene), "Awake", prefix: Hm(typeof(CorePiece), nameof(CorePiece.ZNetScene_Awake_Prefix)));
             Patch(h, typeof(ZNetScene), "Awake", prefix: Hm(typeof(VaultPiece), nameof(VaultPiece.ZNetScene_Awake_Prefix)));
 
+            // Language: piece names in Valheim's localization after every language load; old known-piece names carried over
+            Patch(h, typeof(Localization), "SetupLanguage", postfix: Hm(typeof(Tr), nameof(Tr.Localization_SetupLanguage_Postfix)), optional: true);
+            Patch(h, typeof(Player), "Load", postfix: Hm(typeof(Tr), nameof(Tr.Player_Load_Postfix)), optional: true);
+
             // Rune Vaults: network-only (E opens the vault panel), removable only when empty
             Patch(h, typeof(Container), "Interact", prefix: Hm(typeof(Vault), nameof(Vault.Container_Interact_Prefix)));
             Patch(h, typeof(Container), "CanBeRemoved", postfix: Hm(typeof(Vault), nameof(Vault.Container_CanBeRemoved_Postfix)));
