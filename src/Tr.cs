@@ -137,6 +137,8 @@ namespace StorageCore
         private static string ResolveLanguage(string gameLanguage)
         {
             string s = Setting;
+            // "german" typed by hand must still find the built-in German texts (resource names are case-sensitive)
+            foreach (var c in Choices) if (c.Equals(s, StringComparison.OrdinalIgnoreCase)) { s = c; break; }
             if (!s.Equals("Auto", StringComparison.OrdinalIgnoreCase)) return s;
             if (!string.IsNullOrEmpty(gameLanguage)) return gameLanguage;
             try { return Localization.instance?.GetSelectedLanguage() ?? "English"; }

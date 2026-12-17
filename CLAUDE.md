@@ -18,6 +18,8 @@ connects all accessible chests in range, and the core window searches, takes, de
   - `Ownership.cs` multiplayer chest claiming (custom RPCs), `StorageUI.cs` the core window (uGUI in code)
   - `VanillaCrafting.cs` hooks for normal stations/building + per-craft material check; `VanillaBridge.cs` runs
     Valheim's `InventoryGui.DoCrafting` for core crafts; `CoreCrafting.cs` recipe/upgrade lists
+  - `Tr.cs` every player-visible text by key (English table), language setting/button, translation files; German,
+    Chinese, Russian, Spanish in `assets/lang/<Valheim language>.yaml` (embedded). Log lines stay English.
   - `ChestFilter.cs` filters/tags, `Safety.cs` count checks, `ModCompat.cs` Valheim Plus detection
   - `VersionCheck.cs` version mismatch warning (RPC `StorageCore_Version`), `Diagnostics.cs` settings summary and
     debug log lines (only with `LogEveryTransfer`, except the summary)
@@ -61,7 +63,8 @@ connects all accessible chests in range, and the core window searches, takes, de
 
 ## Fixed decisions – ask before changing
 - GUID `valheim.storagecore`, config file `BepInEx/config/StorageCore.cfg`, prefab names `piece_storagecore`,
-  `piece_storagecore_4m`, `piece_storagecore_classic`, all `StorageCore_*` ZDO keys and RPC names (saves/servers depend on them).
+  `piece_storagecore_4m`, `piece_storagecore_classic`, the piece name tokens `$storagecore_piece_*` (Valheim saves known pieces by
+  name), all `StorageCore_*` ZDO keys and RPC names (saves/servers depend on them).
 - Only BepInEx as dependency; no asset bundles (models, textures and UI are generated in code).
 - Multiplayer: chests are claimed only for the moment of an action (`Ownership.Use`, 1 s grace), never while the window is open.
 - Crafting in the core runs Valheim's own `DoCrafting` via `VanillaBridge` (own code only as fallback).

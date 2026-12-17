@@ -423,7 +423,8 @@ namespace StorageCore
                     {
                         var c = C(0);
                         if (c == null) { Reply(false, "vault not found"); break; }
-                        Vault.DropAll(c, msg => Reply(msg != null && msg.StartsWith("Dropped"), msg));
+                        // Success = the vault is empty now and was not empty before (the message is in the player's language).
+                        Vault.DropAll(c, msg => Reply(msg != null && msg != Tr.T("vault.msg.empty") && c != null && c.GetInventory().NrOfItems() == 0, msg));
                         break;
                     }
                     case "exists":
