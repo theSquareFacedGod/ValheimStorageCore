@@ -205,11 +205,16 @@ sender. Older clients read the fields they know and ignore the rest.
   input method on while focused (Input System `Keyboard.SetIMEEnabled`, legacy `Input.imeCompositionMode` as a
   fallback), shows the composition in gold and ignores Enter/Backspace/Esc while composing (the window's own Esc check
   too, via `SearchBox.ImeBusy`). With `LogEveryTransfer` on it logs `[UI] IME on/off` and every non-ASCII character
-  typed. **Tested 2026-12-17 with the Microsoft Korean IME** (Valheim 1.0.32, single player): gold composition,
-  committed syllables arrive through IMGUI and filter the list, Hangul glyphs render (font fallback works), Backspace
-  edits only the composition, Enter/Esc while composing keep the box focused, Esc afterwards unfocuses (`IME off`),
-  game keys work again after closing. **Not tested:** Chinese Pinyin itself (Windows had no Pinyin dictionaries and
-  installing them needs admin) and therefore the candidate window position; the amount box.
+  typed. **Tested 2026-12-17 in game (Valheim 1.0.32, single player) with Microsoft Pinyin and the Microsoft Korean
+  IME:** gold composition (`mu'tou`), the Pinyin candidate bar opens right below the box's bottom-left corner,
+  committed text (`木头`, `한글`) arrives through IMGUI and filters the list, Chinese and Hangul glyphs render (font
+  fallback works), Backspace edits only the composition, Enter/Esc while composing keep the box focused (Pinyin's
+  Enter commits the raw letters, Korean's Esc commits the syllable), Esc afterwards unfocuses (`IME off`), game keys
+  work again after closing. The amount box never turns the IME on (`mu5` gives `5`). Windows needs the language's
+  "Basic typing" feature for Pinyin; without it Pinyin passes the letters through unchanged.
+- Esc in the **amount** box closed the whole core window twice in that test instead of only unfocusing the box (the
+  search box only unfocused every time). Not caused by the IME change (same code path as 1.2.0 for that box); likely
+  the IMGUI key event and `ZInput.GetKeyDown` landing in different frames. Not investigated yet.
 - 1.1.2 Deposit all with `AlwaysKeepEquipped = false` (equipped item taken off first): not tested in game.
 - Building/crafting together from the same chests (fix after MP hand check L3, 2026-10-03): logic covered by S16–S19,
   not re-tested with two real players (L3/L5).
